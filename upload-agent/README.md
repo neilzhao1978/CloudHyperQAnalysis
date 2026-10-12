@@ -8,28 +8,42 @@ A Windows service for clinic computers that uploads recordings to the HyperQ ana
 
 It is a single executable with no installer and no runtime dependencies. It uses pure Go SQLite, so no C compiler is needed to build it.
 
-## Build
+## Build the installer package
 
-Install Go 1.26 or newer, then from this folder:
+Install Go 1.26 or newer and PowerShell (Windows PowerShell 5.1, or PowerShell 7 on any OS), then from this folder:
 
 ```powershell
-go build -trimpath -ldflags "-s -w" -o upload-agent.exe .
+./installer/build-package.ps1
 ```
 
-From Linux or macOS, cross-compile with `GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o upload-agent.exe .`.
+This cross-compiles `upload-agent.exe` for 64-bit Windows and writes `dist/HyperQUploadAgent-<version>-windows-x64.zip` and a `.sha256` file. The ZIP contains the program, `install.cmd`, `uninstall.cmd`, the PowerShell scripts they run, and a short English and Chinese `README.txt` for clinic staff. The version comes from `main.go`.
+
+To build only the program: `go build -trimpath -ldflags "-s -w" -o upload-agent.exe .` (on Linux or macOS, prefix `GOOS=windows GOARCH=amd64`).
 
 ## Install
 
-1. Copy `upload-agent.exe` to a permanent folder, such as `C:\Program Files\HyperQ Upload Agent\`.
-2. In an **administrator** PowerShell, from that folder:
+1. Extract the ZIP on the clinic computer.
+2. Double-click `install.cmd` and choose **Yes** when Windows asks for administrator approval. The installer:
+   - copies the program to `C:\Program Files\HyperQ Upload Agent`;
+   - installs and starts the service `HyperQUploadAgent` (display name **HyperQ Upload Agent**), which starts with Windows (delayed start) and restarts itself after a failure;
+   - adds **HyperQ Upload Agent** to Settings > Apps for uninstalling;
+   - waits for the web UI and opens it.
+3. On <http://localhost:9001>, enter the settings below. Click **Test connection**, then **Save**. Uploads begin within a few seconds.
 
-   ```powershell
-   .\upload-agent.exe install
-   .\upload-agent.exe start
-   ```
+**Upgrade.** Run `install.cmd` from a newer package. It stops the service, replaces the program, and starts it again. Settings, upload history, the data folder, and the web UI address are kept.
 
-   The service `HyperQUploadAgent` (display name **HyperQ Upload Agent**) starts automatically with Windows (delayed start) and restarts itself after a failure.
-3. Open <http://localhost:9001> on that computer and enter the settings below. Click **Test connection**, then **Save**. Uploads begin within a few seconds.
+**Uninstall.** Use Settings > Apps > HyperQ Upload Agent, or `uninstall.cmd`. This removes the service, the program files the installer added, the firewall rule, and the Apps entry. The data folder is kept so that a reinstall continues where it stopped. `uninstall.ps1 -RemoveData` deletes the data folder too, including the token and history.
+
+**Options.** These apply to new installations; to change them later, uninstall first (data is kept):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -InstallDir "D:\HyperQ\Agent" -DataDir "D:\HyperQ\AgentData"
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -Listen 0.0.0.0:9001 -NoBrowser
+```
+
+`-Listen 0.0.0.0:9001` opens the web UI to the network and adds an inbound Windows Firewall rule for domain and private networks. The UI has no login, so use it only on a trusted network.
+
+If Group Policy requires signed PowerShell scripts, the launchers cannot run. In that case, copy `upload-agent.exe` to its folder and run `upload-agent.exe install` and `upload-agent.exe start` in an administrator prompt; see [Commands](#commands).
 
 | Setting | Value |
 | --- | --- |
@@ -99,6 +113,10 @@ go test ./...                       # unit and integration tests against a fake 
 go test -race ./...                 # needs cgo
 go run . -data ./data run           # run on any OS; service commands are Windows-only
 GOOS=windows GOARCH=amd64 go vet ./...
+pwsh -NoProfile -File installer/test-common.ps1    # installer helpers, on any OS
+Invoke-ScriptAnalyzer -Path installer -Recurse -Settings installer/PSScriptAnalyzerSettings.psd1
 ```
+
+The analyzer settings include compatibility checks against Windows PowerShell 5.1, which the installer must run on.
 
 Tests cover the file-name rules, waveform references (including GB2312/GBK XML), ZIP contents, stability waiting, deduplication, new versions, retry and reject handling, missing files and folders, the web UI's token masking and validation, its protection against cross-site requests and DNS rebinding, and the connection check.

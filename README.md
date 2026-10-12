@@ -4,7 +4,7 @@ A standalone Windows service for Stress and Rest recording analysis. It includes
 
 The interface supports English and Simplified Chinese. On page load it chooses the first supported language in the browser's preferred-language list; Chinese language variants use Simplified Chinese, and unsupported languages fall back to English. Login, uploads, tokens, exam types/statuses, dates, durations, and known error messages use the selected language. Uploaded filenames, patient names, and organization names retain their original text. `docs/chinese-exams.png` shows the Chinese exam list with synthetic data.
 
-Clinic computers can upload automatically with the **HyperQ Upload Agent**, a Windows service in [`upload-agent/`](upload-agent/README.md). It watches two folders, zips each correctly named XML saved that day with its referenced waveforms, uploads it and its source PDF with the configured organization ID and API token, and keeps an upload history in SQLite. Its settings page is at `http://localhost:9001`.
+Clinic computers can upload automatically with the **HyperQ Upload Agent**, a Windows service in [`upload-agent/`](upload-agent/README.md). It watches two folders, zips each correctly named XML saved that day with its referenced waveforms, uploads it and its source PDF with the configured organization ID and API token, and keeps an upload history in SQLite. Its settings page is at `http://localhost:9001`. `upload-agent/installer/build-package.ps1` builds a ZIP whose `install.cmd` installs or upgrades it.
 
 ## Stack and prerequisites
 

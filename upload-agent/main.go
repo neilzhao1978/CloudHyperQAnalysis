@@ -65,6 +65,7 @@ Commands:
   uninstall  stop and remove the Windows service
   start      start the installed service
   stop       stop the installed service
+  version    print the version
 
 Flags (given to install, they are saved in the service configuration):
 `, version)
@@ -87,6 +88,9 @@ func execute(command string, opts options) error {
 		return startService()
 	case "stop":
 		return stopService()
+	case "version":
+		fmt.Println(version)
+		return nil
 	default:
 		usage()
 		return fmt.Errorf("unknown command %q", command)

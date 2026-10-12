@@ -1,3 +1,6 @@
 * text=auto
 # Preserve analyzer bundles byte-for-byte so their manifest checksums survive checkout.
 executables/** -text
+# cmd.exe needs Windows line endings; README.txt is opened in Notepad.
+upload-agent/installer/*.cmd text eol=crlf
+upload-agent/installer/README.txt text eol=crlf

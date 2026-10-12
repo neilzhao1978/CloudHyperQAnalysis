@@ -25,3 +25,4 @@
 /upload-agent/data/
 /upload-agent/upload-agent
 /upload-agent/*.exe
+/upload-agent/dist/
