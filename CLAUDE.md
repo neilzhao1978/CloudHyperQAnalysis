@@ -6,6 +6,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 `AGENTS.md` (imported above) holds the binding domain rules: filename format, exam/PDF matching, duplicate reuse, queueing, and organization rules. `README.md` is the detailed behavior spec. When you change behavior, update the matching README section, since it documents each migration and API route.
 
+## Git workflow
+
+This repository has a single developer. Commit and push directly to `main`; do not create feature branches or pull requests unless asked. If a session starts on another branch, switch to `main` (`git fetch origin main && git checkout -B main origin/main`) before making changes.
+
 ## Commands
 
 The project targets **JDK 27** (`java.version` in `pom.xml`) and Spring Boot 4.1.1. The PowerShell scripts expect Windows and use `.tools/jdk-27*` when it exists. On another host with JDK 27 and Maven, call `mvn` directly:
