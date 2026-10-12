@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Stub endpoint for HyperQ exam delivery.
 
-Shows every delivery on the screen and appends the same text to a log file,
-then acknowledges it the way the service expects:
+Shows every delivery summary on the screen, logs received JSON at DEBUG level
+in the log file, then acknowledges it the way the service expects:
 
     {"status": "OK", "examId": "<exam.id from the request>"}
 
@@ -36,10 +36,14 @@ def configure_logging(log_file):
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="replace")
     formatter = logging.Formatter("%(asctime)s %(levelname)s %(message)s")
-    for handler in (logging.StreamHandler(sys.stdout), logging.FileHandler(log_file, encoding="utf-8")):
+    console = logging.StreamHandler(sys.stdout)
+    console.setLevel(logging.INFO)
+    file_log = logging.FileHandler(log_file, encoding="utf-8")
+    file_log.setLevel(logging.DEBUG)
+    for handler in (console, file_log):
         handler.setFormatter(formatter)
         LOG.addHandler(handler)
-    LOG.setLevel(logging.INFO)
+    LOG.setLevel(logging.DEBUG)
 
 
 def summarize(payload):
@@ -89,8 +93,8 @@ class DeliveryHandler(BaseHTTPRequestHandler):
             if not isinstance(payload, dict):
                 raise ValueError("not a JSON object")
         except ValueError as error:
-            LOG.warning("Delivery #%d to %s is not a JSON object (%s). Raw body:\n%s", number, self.path, error,
-                        body.decode("utf-8", errors="replace"))
+            LOG.warning("Delivery #%d to %s is not a JSON object (%s)", number, self.path, error)
+            LOG.debug("Delivery #%d raw body:\n%s", number, body.decode("utf-8", errors="replace"))
             return self.send_json(400, {"status": "ERROR", "message": "Body is not a JSON object."})
 
         delivery_id = payload.get("deliveryId")
@@ -101,8 +105,8 @@ class DeliveryHandler(BaseHTTPRequestHandler):
         header = f"=== Delivery #{number}: POST {self.path} from {self.client_address[0]}"
         if repeated:
             header += " (repeat of a deliveryId already received)"
-        LOG.info("%s\n%s\n  full JSON:\n%s", header, "\n".join(summarize(payload)),
-                 json.dumps(payload, ensure_ascii=False, indent=2))
+        LOG.info("%s\n%s", header, "\n".join(summarize(payload)))
+        LOG.debug("Delivery #%d received JSON:\n%s", number, json.dumps(payload, ensure_ascii=False, indent=2))
 
         if number <= stub["fail_first"]:
             status, reply = 503, {"status": "ERROR", "message": f"Stub fails the first {stub['fail_first']} deliveries."}

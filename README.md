@@ -255,7 +255,7 @@ When `DELIVERY_ENDPOINT` is set, a dedicated `exam-delivery` thread reads `exam_
 
 **Guarantees.** Delivery is at least once. If a reply is lost after the endpoint stored the exam, or the service restarts mid-request, the same notification is sent again with the same `deliveryId` and a higher `attempt`, so receivers should treat a repeated `deliveryId` as a duplicate. Each queue notification has its own `deliveryId`. When another source PDF reopens a finished exam, its queue entry is withdrawn until that PDF is stored, then a new notification is queued and delivered with the additional PDF. If the new notification is queued while the earlier one is still being sent, acknowledging the earlier one leaves the new one queued.
 
-**Local stub endpoint.** `scripts/delivery_stub.py` (Python 3.8+, standard library only) receives deliveries, shows a summary and the full JSON of each on screen, appends the same text to `logs/delivery-stub.log`, and acknowledges with `{"status": "OK", "examId": ...}`. A repeated `deliveryId` is marked as a repeat. The log holds patient details and signed URLs, so keep it private; `logs/` is ignored by Git.
+**Local stub endpoint.** `scripts/delivery_stub.py` (Python 3.8+, standard library only) receives deliveries, shows an INFO-level summary on screen, records the full received JSON at DEBUG level in `logs/delivery-stub.log`, and acknowledges with `{"status": "OK", "examId": ...}`. The file includes DEBUG and higher levels; the console shows INFO and higher levels. Invalid request bodies are also recorded at DEBUG level. A repeated `deliveryId` is marked as a repeat. The log holds patient details and signed URLs, so keep it private; `logs/` is ignored by Git.
 
 ```powershell
 python scripts/delivery_stub.py --port 8090 --token stub-secret
@@ -264,7 +264,7 @@ $env:DELIVERY_TOKEN = 'stub-secret'
 ./scripts/start.ps1
 ```
 
-Use `--fail-first N` to answer HTTP 503 to the first N deliveries, `--reply reject` (with `--message`) or `--reply error` to fail every delivery, `--host 0.0.0.0` to accept other machines, and `--log` for another log file. Run `python scripts/delivery_stub.py --help` for all options.
+Run the Python command from the repository root in its own terminal and press `Ctrl+C` to stop it. Use `--fail-first N` to answer HTTP 503 to the first N deliveries, `--reply reject` (with `--message`) or `--reply error` to fail every delivery, `--host 0.0.0.0` to accept other machines, and `--log` for another log file. Run `python scripts/delivery_stub.py --help` for all options.
 
 `exam_delivery` keeps one row per notification as history: `status` (`SENDING`, `RETRY`, or `DELIVERED`), `attempt_count`, `last_attempt_at`, `next_attempt_at`, `delivered_at`, the last `http_status`, and `error_message`.
 
