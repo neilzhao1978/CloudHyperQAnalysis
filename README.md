@@ -16,6 +16,8 @@ The service uses Tomcat's NIO2 connector. This avoids a selector wakeup socket f
 
 Create a dedicated database and user. Do not point this application at the legacy application's database. Flyway creates `app_user`, `organization`, `api_token`, `exam`, `analysis_job`, `exam_artifact`, `uploaded_pdf`, `exam_queue`, and `artifact_cleanup` on startup.
 
+The current schema-only MySQL export is available in [docs/database/schema.sql](docs/database/schema.sql), with [export details and import instructions](docs/database/README.md). It reflects the live database at Flyway V16 on October 12, 2026. Use Flyway migrations for normal application deployment.
+
 ```sql
 CREATE DATABASE workflow_api CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 CREATE USER 'workflow'@'localhost' IDENTIFIED BY 'replace-with-a-strong-password';
