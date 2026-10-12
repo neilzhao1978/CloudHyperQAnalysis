@@ -1,0 +1,112 @@
+{
+  "schemaVersion": 1,
+  "deliveryId": "6f1c2a9e-0b7d-4c55-9a51-2f8f4d0d6b13",
+  "attempt": 1,
+  "queuedAt": "2026-10-12T07:14:10.381245Z",
+  "sentAt": "2026-10-12T07:14:12.004118Z",
+  "exam": {
+    "id": "3c6691eb-87f6-4dfc-b69e-c65641f9cbb6",
+    "type": "Rest",
+    "recordingStem": "示例患者-20260930-115403-51岁-女",
+    "patientName": "示例患者",
+    "patientId": null,
+    "sex": "F",
+    "ageYears": 51,
+    "birthDate": null,
+    "examTime": "2026-09-30T11:54:03",
+    "examDate": "2026-09-30",
+    "completedAt": "2026-10-12T07:14:10.380112Z",
+    "createdBy": "demo-xml-uploader",
+    "organization": {
+      "id": "5d0f6c1e-8f4b-4a57-b1c3-0e2b9f4d7a21",
+      "name": "示例机构"
+    }
+  },
+  "recording": {
+    "id": "d41bfb97-04f9-4aee-ac44-33c4931dd578",
+    "uploadedBy": "demo-xml-uploader",
+    "originalName": "demo-recording.zip",
+    "requestedType": "AUTO",
+    "analysisType": "REST",
+    "status": "SUCCEEDED",
+    "recordingTime": "2026-09-30T11:54:03",
+    "uploadedAt": "2026-10-12T07:12:58.120004Z",
+    "finishedAt": "2026-10-12T07:14:09.912877Z",
+    "analysisDurationMs": 48211,
+    "attemptCount": 1
+  },
+  "artifacts": [
+    {
+      "id": "b7e0c6a2-4f1d-4e8b-9c3a-5d2f1e0a9b80",
+      "kind": "INPUT",
+      "role": "RECORDING_XML",
+      "fileName": "示例患者-20260930-115403-51岁-女.xml",
+      "sizeBytes": 812345,
+      "objectKey": "workflow/5d0f6c1e-8f4b-4a57-b1c3-0e2b9f4d7a21/示例患者-20260930-115403-51岁-女/d41bfb97-04f9-4aee-ac44-33c4931dd578/示例患者-20260930-115403-51岁-女.xml",
+      "objectUrl": "https://cos.example.invalid/workflow/5d0f6c1e-8f4b-4a57-b1c3-0e2b9f4d7a21/%E7%A4%BA%E4%BE%8B%E6%82%A3%E8%80%85-20260930-115403-51%E5%B2%81-%E5%A5%B3/d41bfb97-04f9-4aee-ac44-33c4931dd578/%E7%A4%BA%E4%BE%8B%E6%82%A3%E8%80%85-20260930-115403-51%E5%B2%81-%E5%A5%B3.xml",
+      "uploadedBy": "demo-xml-uploader",
+      "downloadUrl": "https://cos.example.invalid/workflow/5d0f6c1e-8f4b-4a57-b1c3-0e2b9f4d7a21/%E7%A4%BA%E4%BE%8B%E6%82%A3%E8%80%85-20260930-115403-51%E5%B2%81-%E5%A5%B3/d41bfb97-04f9-4aee-ac44-33c4931dd578/%E7%A4%BA%E4%BE%8B%E6%82%A3%E8%80%85-20260930-115403-51%E5%B2%81-%E5%A5%B3.xml?q-sign-algorithm=sha1&q-signature=example-not-a-real-signature",
+      "downloadUrlExpiresAt": "2026-10-13T07:14:12.004118Z"
+    },
+    {
+      "id": "b7e0c6a2-4f1d-4e8b-9c3a-5d2f1e0a9b81",
+      "kind": "INPUT",
+      "role": "SOURCE_PDF",
+      "fileName": "示例患者-20260930-115403-51岁-女.pdf",
+      "sizeBytes": 245000,
+      "objectKey": "workflow/5d0f6c1e-8f4b-4a57-b1c3-0e2b9f4d7a21/示例患者-20260930-115403-51岁-女/d41bfb97-04f9-4aee-ac44-33c4931dd578/示例患者-20260930-115403-51岁-女.pdf",
+      "objectUrl": "https://cos.example.invalid/workflow/5d0f6c1e-8f4b-4a57-b1c3-0e2b9f4d7a21/%E7%A4%BA%E4%BE%8B%E6%82%A3%E8%80%85-20260930-115403-51%E5%B2%81-%E5%A5%B3/d41bfb97-04f9-4aee-ac44-33c4931dd578/%E7%A4%BA%E4%BE%8B%E6%82%A3%E8%80%85-20260930-115403-51%E5%B2%81-%E5%A5%B3.pdf",
+      "uploadedBy": "demo-pdf-uploader",
+      "downloadUrl": "https://cos.example.invalid/workflow/5d0f6c1e-8f4b-4a57-b1c3-0e2b9f4d7a21/%E7%A4%BA%E4%BE%8B%E6%82%A3%E8%80%85-20260930-115403-51%E5%B2%81-%E5%A5%B3/d41bfb97-04f9-4aee-ac44-33c4931dd578/%E7%A4%BA%E4%BE%8B%E6%82%A3%E8%80%85-20260930-115403-51%E5%B2%81-%E5%A5%B3.pdf?q-sign-algorithm=sha1&q-signature=example-not-a-real-signature",
+      "downloadUrlExpiresAt": "2026-10-13T07:14:12.004118Z"
+    },
+    {
+      "id": "b7e0c6a2-4f1d-4e8b-9c3a-5d2f1e0a9b82",
+      "kind": "OUTPUT",
+      "role": "ANALYSIS_RESULT",
+      "fileName": "示例患者-20260930-115403-51岁-女_bsp",
+      "sizeBytes": 1250000,
+      "objectKey": "workflow/5d0f6c1e-8f4b-4a57-b1c3-0e2b9f4d7a21/示例患者-20260930-115403-51岁-女/d41bfb97-04f9-4aee-ac44-33c4931dd578/示例患者-20260930-115403-51岁-女_bsp",
+      "objectUrl": "https://cos.example.invalid/workflow/5d0f6c1e-8f4b-4a57-b1c3-0e2b9f4d7a21/%E7%A4%BA%E4%BE%8B%E6%82%A3%E8%80%85-20260930-115403-51%E5%B2%81-%E5%A5%B3/d41bfb97-04f9-4aee-ac44-33c4931dd578/%E7%A4%BA%E4%BE%8B%E6%82%A3%E8%80%85-20260930-115403-51%E5%B2%81-%E5%A5%B3_bsp",
+      "uploadedBy": "demo-xml-uploader",
+      "downloadUrl": "https://cos.example.invalid/workflow/5d0f6c1e-8f4b-4a57-b1c3-0e2b9f4d7a21/%E7%A4%BA%E4%BE%8B%E6%82%A3%E8%80%85-20260930-115403-51%E5%B2%81-%E5%A5%B3/d41bfb97-04f9-4aee-ac44-33c4931dd578/%E7%A4%BA%E4%BE%8B%E6%82%A3%E8%80%85-20260930-115403-51%E5%B2%81-%E5%A5%B3_bsp?q-sign-algorithm=sha1&q-signature=example-not-a-real-signature",
+      "downloadUrlExpiresAt": "2026-10-13T07:14:12.004118Z"
+    },
+    {
+      "id": "b7e0c6a2-4f1d-4e8b-9c3a-5d2f1e0a9b83",
+      "kind": "OUTPUT",
+      "role": "REST_VISUALIZATION",
+      "fileName": "示例患者-20260930-115403-51岁-女_vis.xml",
+      "sizeBytes": 93000,
+      "objectKey": "workflow/5d0f6c1e-8f4b-4a57-b1c3-0e2b9f4d7a21/示例患者-20260930-115403-51岁-女/d41bfb97-04f9-4aee-ac44-33c4931dd578/示例患者-20260930-115403-51岁-女_vis.xml",
+      "objectUrl": "https://cos.example.invalid/workflow/5d0f6c1e-8f4b-4a57-b1c3-0e2b9f4d7a21/%E7%A4%BA%E4%BE%8B%E6%82%A3%E8%80%85-20260930-115403-51%E5%B2%81-%E5%A5%B3/d41bfb97-04f9-4aee-ac44-33c4931dd578/%E7%A4%BA%E4%BE%8B%E6%82%A3%E8%80%85-20260930-115403-51%E5%B2%81-%E5%A5%B3_vis.xml",
+      "uploadedBy": "demo-xml-uploader",
+      "downloadUrl": "https://cos.example.invalid/workflow/5d0f6c1e-8f4b-4a57-b1c3-0e2b9f4d7a21/%E7%A4%BA%E4%BE%8B%E6%82%A3%E8%80%85-20260930-115403-51%E5%B2%81-%E5%A5%B3/d41bfb97-04f9-4aee-ac44-33c4931dd578/%E7%A4%BA%E4%BE%8B%E6%82%A3%E8%80%85-20260930-115403-51%E5%B2%81-%E5%A5%B3_vis.xml?q-sign-algorithm=sha1&q-signature=example-not-a-real-signature",
+      "downloadUrlExpiresAt": "2026-10-13T07:14:12.004118Z"
+    },
+    {
+      "id": "b7e0c6a2-4f1d-4e8b-9c3a-5d2f1e0a9b84",
+      "kind": "OUTPUT",
+      "role": "REPORT_PDF",
+      "fileName": "示例患者-20260930-115403-51岁-女_report.pdf",
+      "sizeBytes": 340000,
+      "objectKey": "workflow/5d0f6c1e-8f4b-4a57-b1c3-0e2b9f4d7a21/示例患者-20260930-115403-51岁-女/d41bfb97-04f9-4aee-ac44-33c4931dd578/示例患者-20260930-115403-51岁-女_report.pdf",
+      "objectUrl": "https://cos.example.invalid/workflow/5d0f6c1e-8f4b-4a57-b1c3-0e2b9f4d7a21/%E7%A4%BA%E4%BE%8B%E6%82%A3%E8%80%85-20260930-115403-51%E5%B2%81-%E5%A5%B3/d41bfb97-04f9-4aee-ac44-33c4931dd578/%E7%A4%BA%E4%BE%8B%E6%82%A3%E8%80%85-20260930-115403-51%E5%B2%81-%E5%A5%B3_report.pdf",
+      "uploadedBy": "demo-xml-uploader",
+      "downloadUrl": "https://cos.example.invalid/workflow/5d0f6c1e-8f4b-4a57-b1c3-0e2b9f4d7a21/%E7%A4%BA%E4%BE%8B%E6%82%A3%E8%80%85-20260930-115403-51%E5%B2%81-%E5%A5%B3/d41bfb97-04f9-4aee-ac44-33c4931dd578/%E7%A4%BA%E4%BE%8B%E6%82%A3%E8%80%85-20260930-115403-51%E5%B2%81-%E5%A5%B3_report.pdf?q-sign-algorithm=sha1&q-signature=example-not-a-real-signature",
+      "downloadUrlExpiresAt": "2026-10-13T07:14:12.004118Z"
+    },
+    {
+      "id": "b7e0c6a2-4f1d-4e8b-9c3a-5d2f1e0a9b85",
+      "kind": "OUTPUT",
+      "role": "REPORT_EXCEL",
+      "fileName": "示例患者-20260930-115403-51岁-女_report.xlsx",
+      "sizeBytes": 56000,
+      "objectKey": "workflow/5d0f6c1e-8f4b-4a57-b1c3-0e2b9f4d7a21/示例患者-20260930-115403-51岁-女/d41bfb97-04f9-4aee-ac44-33c4931dd578/示例患者-20260930-115403-51岁-女_report.xlsx",
+      "objectUrl": "https://cos.example.invalid/workflow/5d0f6c1e-8f4b-4a57-b1c3-0e2b9f4d7a21/%E7%A4%BA%E4%BE%8B%E6%82%A3%E8%80%85-20260930-115403-51%E5%B2%81-%E5%A5%B3/d41bfb97-04f9-4aee-ac44-33c4931dd578/%E7%A4%BA%E4%BE%8B%E6%82%A3%E8%80%85-20260930-115403-51%E5%B2%81-%E5%A5%B3_report.xlsx",
+      "uploadedBy": "demo-xml-uploader",
+      "downloadUrl": "https://cos.example.invalid/workflow/5d0f6c1e-8f4b-4a57-b1c3-0e2b9f4d7a21/%E7%A4%BA%E4%BE%8B%E6%82%A3%E8%80%85-20260930-115403-51%E5%B2%81-%E5%A5%B3/d41bfb97-04f9-4aee-ac44-33c4931dd578/%E7%A4%BA%E4%BE%8B%E6%82%A3%E8%80%85-20260930-115403-51%E5%B2%81-%E5%A5%B3_report.xlsx?q-sign-algorithm=sha1&q-signature=example-not-a-real-signature",
+      "downloadUrlExpiresAt": "2026-10-13T07:14:12.004118Z"
+    }
+  ]
+}
