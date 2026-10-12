@@ -1,6 +1,7 @@
--- HyperQ Workflow: current MySQL schema snapshot
--- Exported at: 2026-10-12T06:48:49.075163600Z
--- Source MySQL: 8.0.37; Flyway: V16
+-- HyperQ Workflow: MySQL schema snapshot through Flyway V17
+-- Base exported at: 2026-10-12T06:48:49.075163600Z
+-- Base source MySQL: 8.0.37; live Flyway: V16
+-- Updated on 2026-10-12 with exam_delivery from V17__exam_delivery.sql.
 -- Schema only: no table data, database names, or connection credentials.
 -- Live AUTO_INCREMENT counters are omitted.
 -- Tables are ordered by foreign-key dependencies.
@@ -135,6 +136,26 @@ CREATE TABLE `exam_queue` (
   KEY `idx_exam_queue_entered` (`entered_at`,`exam_id`),
   CONSTRAINT `fk_queue_exam` FOREIGN KEY (`exam_id`) REFERENCES `exam` (`id`) ON DELETE CASCADE,
   CONSTRAINT `ck_queue_type` CHECK ((`type` in (_utf8mb4'Stress',_utf8mb4'Rest',_utf8mb4'both')))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Table: exam_delivery (from Flyway V17)
+-- One row per queue notification; queued_at copies exam_queue.entered_at.
+CREATE TABLE `exam_delivery` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `exam_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `queued_at` timestamp(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  `status` varchar(16) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `attempt_count` int NOT NULL DEFAULT '0',
+  `last_attempt_at` timestamp(6) NULL DEFAULT NULL,
+  `next_attempt_at` timestamp(6) NULL DEFAULT NULL,
+  `delivered_at` timestamp(6) NULL DEFAULT NULL,
+  `http_status` int DEFAULT NULL,
+  `error_message` varchar(1000) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_delivery_notification` (`exam_id`,`queued_at`),
+  KEY `idx_delivery_recent` (`last_attempt_at`),
+  CONSTRAINT `fk_delivery_exam` FOREIGN KEY (`exam_id`) REFERENCES `exam` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `ck_delivery_status` CHECK ((`status` in (_utf8mb4'SENDING',_utf8mb4'RETRY',_utf8mb4'DELIVERED')))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Table: flyway_schema_history
