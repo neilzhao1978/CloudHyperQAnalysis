@@ -22,3 +22,6 @@
 /executables/**/*.v2c
 /executables/**/*.c2v
 /scripts/release/environment.json
+/upload-agent/data/
+/upload-agent/upload-agent
+/upload-agent/*.exe

@@ -45,6 +45,8 @@ The service is a single Spring Boot app with four packages under `com.cib.workfl
 
 **Storage.** `ObjectStore` is the seam for COS. `CosObjectStore` uploads to a private bucket, and downloads go through short-lived signed URLs built from the stored `object_key`.
 
+**Upload agent (`upload-agent/`).** A separate Go module (Go 1.26+, pure Go SQLite via `modernc.org/sqlite`, no cgo) built as a Windows service with `golang.org/x/sys/windows/svc`. `internal/agent` scans two watch folders and waits until a file's size and modification time are unchanged for 10 s. It dedupes by file name and SHA-256 in `agent.db`, zips each XML with the `.ful` files it references, and POSTs to `/api/jobs` (`type=AUTO`) or `/api/pdfs` with `orgId` and the Bearer token. Its file-name regex, waveform-reference rules, and size limits mirror `ExamMetadataParser`, `RecordingInspector`, and `ZipExtractor`; change them together. The embedded web UI (`internal/agent/web`, English and Chinese) is on `127.0.0.1:9001`. It never returns the token and refuses non-loopback `Host` headers and non-JSON or cross-origin writes. Test with `cd upload-agent && go test ./...` and `GOOS=windows GOARCH=amd64 go vet ./...`.
+
 **UI.** `src/main/resources/static` holds a dependency-free single page (`index.html`, `app.js`, `i18n.js`). Every user-visible string needs both English and Simplified Chinese entries in `i18n.js`.
 
 ## Tests

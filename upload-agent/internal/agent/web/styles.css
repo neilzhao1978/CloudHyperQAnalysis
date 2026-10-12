@@ -1,0 +1,38 @@
+:root{font-family:Inter,"Segoe UI",system-ui,sans-serif;color:#183631;background:#f5f7f4;--green:#225b4d;--muted:#667971;--line:#d9e2db}
+*{box-sizing:border-box}body{margin:0;background:#f5f7f4}
+html:lang(zh-CN){font-family:"Segoe UI","Microsoft YaHei","PingFang SC",system-ui,sans-serif}
+header{height:76px;padding:0 6vw;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;background:#fff;gap:16px}
+.brand{font-size:20px;font-weight:650;display:flex;align-items:center;gap:12px}.brand .muted{font-size:14px;font-weight:400;margin-left:6px}
+.mark{background:var(--green);color:#fff;display:grid;place-items:center;width:34px;height:34px;border-radius:10px;font-family:Georgia,serif;font-size:25px}
+main{max-width:1240px;padding:48px 32px 72px;margin:auto}
+.eyebrow{font-size:11px;letter-spacing:2px;font-weight:750;color:var(--green);margin:0 0 12px}html:lang(zh-CN) .eyebrow{letter-spacing:1px}
+h1{font-family:Georgia,serif;font-size:42px;line-height:1.15;letter-spacing:-1px;font-weight:400;margin:0 0 12px}html:lang(zh-CN) h1{font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;letter-spacing:0}
+h2{font-size:21px;font-weight:550;letter-spacing:-.4px;margin:0 0 8px}
+.page-title{margin-bottom:32px}.muted{color:var(--muted);font-size:14px;line-height:1.65;max-width:720px}
+.grid{display:grid;grid-template-columns:1.25fr 1fr;gap:24px;align-items:start}
+.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:30px}.wide{margin-top:24px}
+label{display:block;font-size:12px;font-weight:650;margin:18px 0 8px}
+input{font:inherit;font-size:14px;width:100%;padding:12px 13px;border:1px solid #cad5ce;border-radius:8px;background:#fff;color:#183631}
+input:focus{outline:2px solid #81ad9a;outline-offset:2px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+label.check{display:flex;align-items:center;gap:10px;font-weight:500;font-size:14px;margin-top:18px}label.check input{width:auto}
+button{font:inherit;font-size:14px;font-weight:600;cursor:pointer;border:0;border-radius:8px;background:var(--green);color:#fff;padding:12px 18px}
+button:disabled{opacity:.5;cursor:wait}button:hover{filter:brightness(.94)}
+.secondary{background:#e9f0eb;color:var(--green)}.quiet{background:transparent;color:var(--green);padding:8px 10px}
+.buttons{display:flex;gap:12px;margin-top:24px;flex-wrap:wrap}
+.hint{font-size:12px;color:var(--muted);line-height:1.65;overflow-wrap:anywhere}.error{color:#a3332d}.ok{color:#245c37}
+.pill{background:#e3ede5;color:var(--green);border-radius:30px;padding:8px 14px;font-size:12px;white-space:nowrap}.pill.warn{background:#fff0d5;color:#886219}
+.counts{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin:18px 0}
+.count{border:1px solid var(--line);border-radius:12px;padding:14px 16px}.count strong{display:block;font-size:26px;font-weight:600}.count span{font-size:12px;color:var(--muted)}
+.problem{background:#fae8e5;color:#a3332d;border-radius:10px;padding:10px 12px;font-size:12px;margin-bottom:10px;overflow-wrap:anywhere}
+.section-title{display:flex;align-items:center;justify-content:space-between}.section-title h2{margin:0}
+.row{padding:16px 0;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:flex-start;gap:16px}.row:first-child{border-top:0}
+.row>div{min-width:0}.name{font-size:14px;font-weight:600;overflow-wrap:anywhere}.meta{font-size:12px;color:var(--muted);margin-top:6px;overflow-wrap:anywhere}
+.side{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.state{font-size:11px;letter-spacing:.6px;font-weight:650;border-radius:30px;background:#edf1ef;padding:7px 10px;white-space:nowrap}
+.state.UPLOADED{background:#e0eee2;color:#245c37}.state.REJECTED,.state.MISSING{background:#fae8e5;color:#a3332d}
+.state.RETRY,.state.WAITING,.state.UPLOADING,.state.PENDING{background:#fff0d5;color:#886219}
+.empty{padding:24px 0;color:var(--muted);font-size:14px}
+footer{padding:22px 6vw;border-top:1px solid var(--line);font-size:12px;color:var(--muted);display:flex;justify-content:space-between}
+[hidden]{display:none!important}
+@media(max-width:820px){header{padding:0 20px}.brand .muted{display:none}main{padding:32px 16px 56px}h1{font-size:32px}.grid,.pair{grid-template-columns:1fr}.card{padding:22px}.row{flex-direction:column}.side{flex-direction:row;align-items:center}}

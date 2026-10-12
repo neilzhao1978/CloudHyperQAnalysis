@@ -4,6 +4,8 @@
 
 This standalone project uses Java 27 and Spring Boot 4.1.1. Application code lives in `src/main/java/com/cib/workflow`: `auth` handles login and API tokens, `jobs` handles ZIP validation and analyzer execution, `delivery` sends finished exams to the configured endpoint, and `storage` integrates Tencent Cloud COS. The dependency-free UI is in `src/main/resources/static`; Flyway migrations are in `src/main/resources/db/migration`. Tests live in `src/test/java`.
 
+`upload-agent` is a separate Go module: a Windows service that watches folders on clinic computers and uploads recordings through `/api/jobs` and `/api/pdfs`. Keep its file-name rules and ZIP packaging in step with `ExamMetadataParser`, `RecordingInspector`, and `ZipExtractor`.
+
 `executables/stress` and `executables/rest` contain complete Windows analyzer bundles. `scripts` provides build, startup, and bundle-copy helpers. `docs/workspace.png` shows the UI. Generated build output and the portable JDK are in ignored `target` and `.tools` directories.
 
 ## Build, Test, and Development Commands

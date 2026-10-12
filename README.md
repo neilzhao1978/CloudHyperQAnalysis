@@ -4,6 +4,8 @@ A standalone Windows service for Stress and Rest recording analysis. It includes
 
 The interface supports English and Simplified Chinese. On page load it chooses the first supported language in the browser's preferred-language list; Chinese language variants use Simplified Chinese, and unsupported languages fall back to English. Login, uploads, tokens, exam types/statuses, dates, durations, and known error messages use the selected language. Uploaded filenames, patient names, and organization names retain their original text. `docs/chinese-exams.png` shows the Chinese exam list with synthetic data.
 
+Clinic computers can upload automatically with the **HyperQ Upload Agent**, a Windows service in [`upload-agent/`](upload-agent/README.md). It watches two folders, zips each correctly named XML with its referenced waveforms, uploads it and its source PDF with the configured organization ID and API token, and keeps an upload history in SQLite. Its settings page is at `http://localhost:9001`.
+
 ## Stack and prerequisites
 
 - JDK **27**, Spring Boot **4.1.1**, Tencent COS Java SDK **5.6.281**. Versions were checked against published release metadata on October 7, 2026. Spring Boot manages Spring Security, JDBC, Flyway, Jackson, and MySQL Connector/J versions.

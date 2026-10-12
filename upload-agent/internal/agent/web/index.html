@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title data-i18n="title">HyperQ · Upload agent</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/i18n.js" defer></script>
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header><span class="brand"><span class="mark">H</span> HyperQ <span class="muted" data-i18n="brand">/ Upload agent</span></span><span id="state" class="pill"></span></header>
+  <main>
+    <div class="page-title"><p class="eyebrow" data-i18n="eyebrow">AUTOMATIC UPLOADS</p><h1 data-i18n="heading">Recordings go up on their own.</h1><p class="muted" data-i18n="description">The agent watches two folders and uploads each correctly named XML (as a ZIP) and source PDF once its size stops changing.</p></div>
+    <div class="grid">
+      <form id="settings" class="card">
+        <h2 data-i18n="settings">Settings</h2>
+        <label for="server-url" data-i18n="serverUrl">Service address</label><input id="server-url" placeholder="http://analysis-server:8080" autocomplete="off" required>
+        <div class="pair">
+          <div><label for="org-id" data-i18n="orgId">Organization ID</label><input id="org-id" autocomplete="off" spellcheck="false" required></div>
+          <div><label for="org-name" data-i18n="orgName">Organization name</label><input id="org-name" maxlength="150" autocomplete="off"></div>
+        </div>
+        <label for="token" data-i18n="token">API token</label><input id="token" type="password" autocomplete="off" spellcheck="false">
+        <p id="token-hint" class="hint"></p>
+        <label for="folder1" data-i18n="folder1">Watch folder 1</label><input id="folder1" placeholder="D:\Exports\XML" autocomplete="off" spellcheck="false">
+        <label for="folder2" data-i18n="folder2">Watch folder 2</label><input id="folder2" placeholder="D:\Exports\PDF" autocomplete="off" spellcheck="false">
+        <label class="check"><input id="subfolders" type="checkbox"> <span data-i18n="subfolders">Include subfolders</span></label>
+        <p class="hint" data-i18n="folderHint">XML and PDF files are accepted in either folder. The Windows service account must be able to read them; mapped drive letters are not available to services, so use local or UNC paths.</p>
+        <div class="buttons"><button id="save" type="submit" data-i18n="save">Save</button><button id="check" type="button" class="secondary" data-i18n="check">Test connection</button></div>
+        <p id="settings-status" class="hint" role="status"></p>
+      </form>
+      <section class="card status-card">
+        <h2 data-i18n="status">Status</h2>
+        <div id="counts" class="counts"></div>
+        <p id="last-scan" class="hint"></p>
+        <div id="problems"></div>
+        <p class="hint" data-i18n="rulesHint">Files are named patientName-yyyyMMdd-HHmmss-age岁-gender.xml or .pdf, for example 周海宁-20260930-103307-45岁-男.XML. Each file is uploaded once; a changed file is uploaded again as a new version.</p>
+      </section>
+    </div>
+    <section class="card wide"><div class="section-title"><h2 data-i18n="uploads">Uploads</h2><button id="refresh" type="button" class="quiet" data-i18n="refresh">Refresh</button></div><p id="uploads-status" class="hint" role="status"></p><div id="uploads"></div></section>
+    <section class="card wide"><h2 data-i18n="skipped">Files not uploaded</h2><p class="hint" data-i18n="skippedHint">XML and PDF files in the watch folders that the agent will not upload as they are.</p><div id="skipped"></div></section>
+  </main>
+  <footer><span>HyperQ <span data-i18n="footer">Upload agent</span></span><span id="version"></span></footer>
+</body>
+</html>
