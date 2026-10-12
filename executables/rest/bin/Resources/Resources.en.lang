@@ -1,0 +1,174 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Resources language="中文">
+  <Labels>
+    <Label name="OK" value="确定" />
+    <Label name="Cancel" value="取消" />
+    <Label name="Exit" value="退出" />
+    <Label name="Help" value="帮助" />
+    <Label name="Settings" value="设置" />
+    <Label name="About" value="关于" />
+    <Label name="UserGuide" value="用户指南" />
+    <Label name="Male" value="男性" />
+    <Label name="Female" value="女性" />
+    <Label name="QRSDuration" value="QRS 持续时间: " />
+    <Label name="LabelPositiveLeads" value="阳性导联" />
+    <Label name="LabelLeadsPositive" value="导联" />
+    <Label name="LabelMinutes" value="分钟" />
+    <Label name="NoisyLeads" value=" 噪声导联 " />
+    <Label name="ProgressLabel" value="HyperQ静息分析仪" />
+    <Label name="LicenseTitle" value="许可证" />
+    <Label name="QRSMarkersTitle" value="QRS 标记" />
+    <Label name="Print" value="打印" />
+    <Label name="OpenTest" value="打开测试" />
+    <Label name="ProductName" value="HyperQ静息分析仪" />
+    <Label name="LicenseUpdate" value="更新此计算机的HyperQ许可证" />
+    <Label name="UpdateLicense" value="更新许可证" />
+    <Label name="SettingsErrorTitle" value="设置" />
+    <Label name="SwitchLanguage" value="切换到英文" />
+
+    <!-- Alerts -->
+    <Label name="HQPrintMsg" value="HyperQ——请注意以下导联：" />
+    <Label name="LicenseHaspNotConnected" value="HASP 键盘未连接。请插入 HASP 键盘以进行新的测试。" />
+    <Label name="LicenseSoftHaspNotConnected" value="无效产品密钥。请重试。" />
+    <Label name="LicenseLowTestNumber" value="剩余{0}项测试。请联系毕胜普经销商购买HyperQ许可证。" />
+    <Label name="NoDatFileMsg" value="用于本项测试的数据文件丢失" />
+    <Label name="InvalidPassword" value="无效密码" />
+    <Label name="QRSMarkersChanged" value="QRS 标记已变更。您要应用这些变更吗？" />
+    <Label name="InvalidQRSEdit" value="无法编辑 QRS，因为此测试为旧格式" />
+    <Label name="NoDatFileTitle" value="HyperQ静息分析仪" />
+    <Label name="PrintMsg" value="未加载任何数据。请选择运动数据文件或开始打印负荷测试文件。" />
+    <Label name="OpenHelpFileError" value="无法打开帮助文件。请联系 BSP 支持团队。" />
+    <Label name="LicenseInvalid" value="无效产品密钥。请重试。" />
+    <Label name="LicenseLowTestNumberLine1" value="剩余{0}项测试。" />
+    <Label name="LicenseLowTestNumberLine2" value="请联系毕胜普销售代表。" />
+    <Label name="InsufficientDiskSpace" value="硬盘空间不足" />
+    <Label name="InsufficientRAM" value="内存不足" />
+    <Label name="InsufficientSpaceTitle" value="错误" />
+    <Label name="LicenseTypeLimitedDongle" value="剩余{0}项测试（软件保护器）" />
+    <Label name="LicenseTypeLimitedSoftware" value="剩余{0}项测试（软件）" />
+    <Label name="LicenseTypeNoLicense" value="无许可证" />
+    <Label name="LicenseTypeUnlimitedDongle" value="无限许可证（加密锁）" />
+    <Label name="LicenseTypeUnlimitedSoftware" value="无限许可证（软件）" />
+    <Label name="SettingsRazError" value="RAZ 阈值必须在 0-50 之间。" />
+
+    <!-- Diagnosis -->
+    <Label name="HyperQNotAvailable" value="无法产生有效结论" />
+    <Label name="HyperQSummaryNotAvailableWideQRS" value="QRS间期过长" />
+    <Label name="LabelHyperQNegative" value="阴性" />
+    <Label name="LabelHyperQNegative2" value="阴性（查看数据）" />
+    <Label name="LabelHyperQPositive" value="阳性" />
+    <Label name="NoReduction" value="无减少" />
+    <Label name="SummaryECGInsufficient" value="数据不足" />
+    <Label name="SummaryECGInsufficientSignal" value="信号质量欠佳" />
+    <Label name="SummaryEquivocal" value="指数不明确" />
+    <Label name="SummaryHR" value="未达到目标心率" />
+    <Label name="SummaryInvalidTime" value="无效测试起始点/偏移点" />
+    <Label name="SummaryQRS" value="QRS 持续时间&gt;阈值" />
+    <Label name="SummaryRecoveryECG" value="恢复期过短" />
+    <Label name="SummaryRestECG" value="休息期过短" />
+    <Label name="SummaryPostureChange" value="测试期间出现的可疑情形变化" />
+    <Label name="HyperQSummaryNA" value="结论不可用" />
+    <Label name="HyperQSummaryNeg" value="变化处于正常范围内" />
+    <Label name="HyperQSummaryPos" value="重大变化" />
+    <Label name="VisualizationHQResultNormal" value="变化处于正常范围内" />
+    <Label name="VisualizationHQResultNotAvailable" value="无法产生有效结论" />
+    <Label name="VisualizationHQResultSignificant" value="重大变化" />
+    
+    <Label name="History" value="历史数据" />
+    <Label name="QRSEdit" value="QRS Edit" />
+
+    <!-- Default Product Version is stored in code as well -->
+    <Label name="ProductVersion" value="2.0.3" />
+
+    <Label name="Age" value="年龄: " />
+    <Label name="Gender" value="性别: " />
+    <Label name="Height" value="身高: " />
+    <Label name="Weight" value="体重: " />
+    <Label name="Protocol" value="运动方案: " />
+    <Label name="MaxHR" value="最大心率: " />
+    <Label name="Device" value="设备: " />
+    <Label name="PositiveLeads" value="阳性导联: " />
+    <Label name="TestDuration" value="测试时长: " />
+    <Label name="HyperQResult" value="HyperQ(高频QRS) 结果: " />
+
+    <Label name="Open" value="打开" />
+    <Label name="Change" value="变更" />
+    <Label name="Search" value="搜索" />
+    <Label name="TestDate" value="测试日期" />
+    <Label name="ID" value="身份识别号" />
+    <Label name="FirstName" value="名" />
+    <Label name="LastName" value="姓" />
+    <Label name="Device" value="设备" />
+    <Label name="FilesLocation" value="文件位置" />
+    <Label name="Password" value="密码" />
+    <Label name="EnterPassword" value="输入密码" />
+
+    <Label name="TimeMinutes" value="时间（分钟）" />
+    <Label name="HyperQReduction" value="HyperQ (高频QRS)减少" />
+    <Label name="HyperQSummary" value="HyperQ (高频)总结" />
+    <Label name="Copyright" value="著作权© 毕胜普生物科技（湖南）有限公司.版权所有" />
+
+    <Label name="Milliseconds" value="毫秒" />
+
+    <Label name="TestHistory" value="历史数据" />
+    <Label name="AnalysisDate" value="分析日期" />
+    <Label name="AbsReduction" value="绝对降低" />
+    <Label name="RelReduction" value="相对降低" />
+    <Label name="MaxQRS" value="QRS间期最大值" />
+    <Label name="MinPosLeads" value="最少阳性导联数" />
+    <Label name="MinValidLeads" value="最少有效导联数" />
+    <Label name="Onset" value="起始量" />
+    <Label name="Offset" value="偏移量" />
+
+    <Label name="HyperQAbsoluteReduction" value="HyperQ(高频QRS)绝对减少:" />
+    <Label name="HyperQRelativeReduction" value="HyperQ(高频QRS)相对减少:" />
+    <Label name="MaximumQRS" value="QRS间期 最大值:" />
+    <Label name="HyperQMinimumPositiveLeads" value="HyperQ(高频QRS)最小阳性导联:" />
+    <Label name="HyperQMinimumValidLeads" value="HyperQ(高频QRS)最小有效导联:" />
+    <Label name="HyperQOnset" value="HyperQ(高频QRS)起始:" />
+    <Label name="HyperQOffset" value="HyperQ(高频QRS)偏移量:" />
+    <Label name="DateFormat" value="日期格式:" />
+    <Label name="FilterPowerLine" value="电源滤波器:" />
+    <Label name="SetDefault" value="恢复默认" />
+    <Label name="ContactBSP" value="请联系您的 BSP 销售代表，机器码：" />
+    <Label name="EnterProductKey" value="请在此输入您的产品密钥：" />
+    <Label name="CopyID" value="复制机器码" />
+    <Label name="ChangeECGFile" value="更改心电图文档" />
+
+    <Label name="RAZThreshold" value="RAZ 阈值:" />
+  </Labels>
+  <Images>
+    <Image name="PrintMenuItem" state="Default" resourceName="PrintMenuItem_cn_white" />
+    <!-- Replace resource name with Chinese images -->
+    <Image name="PrintMenuItem" state="Hover" resourceName="PrintMenuItem_cn_hover" />
+    <Image name="PrintMenuItem" state="Clicked" resourceName="PrintMenuItem_cn_click" />
+    <Image name="OpenTestMenuItem" state="Default" resourceName="OpenMenuItem_cn_white" />
+    <Image name="OpenTestMenuItem" state="Hover" resourceName="OpenMenuItem_cn_hover" />
+    <Image name="OpenTestMenuItem" state="Clicked" resourceName="OpenMenuItem_cn_click" />
+    <Image name="HistoryMenuItem" state="Default" resourceName="HistoryMenuItem_cn_white" />
+    <Image name="HistoryMenuItem" state="Hover" resourceName="HistoryMenuItem_cn_hover" />
+    <Image name="HistoryMenuItem" state="Clicked" resourceName="HistoryMenuItem_cn_click" />
+    <Image name="SettingsMenuItem" state="Default" resourceName="SettingMenuItem_cn_white" />
+    <Image name="SettingsMenuItem" state="Hover" resourceName="SettingMenuItem_cn_hover" />
+    <Image name="SettingsMenuItem" state="Clicked" resourceName="SettingMenuItem_cn_click" />
+    <Image name="HelpMenuItem" state="Default" resourceName="HelpMenuItem_cn_white" />
+    <Image name="HelpMenuItem" state="Hover" resourceName="HelpMenuItem_cn_hover" />
+    <Image name="HelpMenuItem" state="Clicked" resourceName="HelpMenuItem_cn_click" />
+    <Image name="ExitMenuItem" state="Default" resourceName="ExitMenuItem_cn_white" />
+    <Image name="ExitMenuItem" state="Hover" resourceName="ExitMenuItem_cn_hover" />
+    <Image name="ExitMenuItem" state="Clicked" resourceName="ExitMenuItem_cn_click" />
+
+    <Image name="AboutSubMenuItem" state="Default" resourceName="About_cn_SubMenu_Default" />
+    <Image name="AboutSubMenuItem" state="Hover" resourceName="About_cn_SubMenu_Hover" />
+    <Image name="AboutSubMenuItem" state="Click" resourceName="About_cn_SubMenu_Click" />
+    <Image name="UpdateLicenseSubMenuItem" state="Default" resourceName="Update_License_cn_SubMenu_Default" />
+    <Image name="UpdateLicenseSubMenuItem" state="Hover" resourceName="Update_License_cn_SubMenu_Hover" />
+    <Image name="UpdateLicenseSubMenuItem" state="Click" resourceName="Update_License_cn_SubMenu_Click" />
+    <Image name="SwitchLanguageSubMenuItem" state="Default" resourceName="Switch_to_English" />
+    <Image name="SwitchLanguageSubMenuItem" state="Hover" resourceName="Switch_to_English_Hover" />
+    <Image name="SwitchLanguageSubMenuItem" state="Click" resourceName="Switch_to_English_Click" />
+    <Image name="UserGuideSubMenuItem" state="Default" resourceName="User_Guide_cn_SubMenu_Default" />
+    <Image name="UserGuideSubMenuItem" state="Hover" resourceName="User_Guide_cn_SubMenu_Hover" />
+    <Image name="UserGuideSubMenuItem" state="Click" resourceName="User_Guide_cn_SubMenu_Click" />
+  </Images>
+</Resources>

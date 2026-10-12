@@ -1,0 +1,14 @@
+package com.cib.workflow;
+
+import java.nio.file.Path;
+import java.time.Duration;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+
+@ConfigurationProperties("app")
+public record AppProperties(Bootstrap bootstrap, Duration tokenLifetime, Path workDirectory,
+        Duration processTimeout, long maxExpandedBytes, int maxZipEntries, int maxPendingJobs,
+        boolean workerEnabled, Path stressExecutable, Path restExecutable, Cos cos) {
+    public record Bootstrap(String username, String password) { }
+    public record Cos(String region, String bucket, String secretId, String secretKey,
+                      String prefix, Duration downloadLifetime) { }
+}

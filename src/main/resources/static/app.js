@@ -1,0 +1,451 @@
+'use strict';
+const $ = id => document.getElementById(id);
+const t = I18n.t;
+I18n.apply();
+let token = '';
+let refreshTimer;
+let refreshing = false;
+let exams = [];
+let organizations = [];
+const retryingJobs = new Set();
+
+async function api(path, options = {}) {
+  const headers = new Headers(options.headers || {});
+  if (token) headers.set('Authorization', `Bearer ${token}`);
+  const response = await fetch(path, { ...options, headers, cache: 'no-store' });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    if (response.status === 401 && token) reset(t('sessionExpired'));
+    throw new Error(I18n.error(body.message || t('requestFailed', { status: response.status })));
+  }
+  return body;
+}
+
+function reset(message = '') {
+  clearInterval(refreshTimer);
+  token = '';
+  $('token').value = '';
+  $('issued-tokens').replaceChildren();
+  $('organizations').replaceChildren();
+  $('organization-status').textContent = '';
+  $('organization-name').value = '';
+  $('token-org').replaceChildren(new Option(t('selectOrganization'), ''), new Option(t('newOrganization'), '__new__'));
+  $('token-org-name').value = '';
+  updateOrganizationInput();
+  $('issued-token-status').textContent = '';
+  $('exams').replaceChildren();
+  $('file').value = '';
+  updateUploadType();
+  exams = [];
+  organizations = [];
+  $('exam-select').replaceChildren(new Option(t('matchAutomatically'), ''));
+  $('upload-org').replaceChildren(new Option(t('selectOrganization'), ''));
+  $('upload-org').disabled = false;
+  $('workspace').hidden = true;
+  $('logout').hidden = true;
+  $('login-panel').hidden = false;
+  $('login-error').textContent = message;
+  $('password').value = '';
+}
+
+$('login-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  $('login-button').disabled = true;
+  $('login-error').textContent = '';
+  try {
+    const result = await api('/api/auth/token', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: $('username').value, password: $('password').value }) });
+    token = result.accessToken;
+    $('token').value = token;
+    $('token').type = 'password';
+    $('show-token').textContent = t('show');
+    $('token-status').textContent = '';
+    $('expiry').textContent = t('tokenExpiry', { time: new Date(result.expiresAt).toLocaleString(I18n.locale) });
+    $('account').textContent = $('username').value;
+    $('password').value = '';
+    $('login-panel').hidden = true;
+    $('workspace').hidden = false;
+    $('logout').hidden = false;
+    updateUploadType();
+    setDefaultExpiry();
+    await refreshOrganizations();
+    await refreshTokens();
+    await refreshWorkspace();
+    refreshTimer = setInterval(refreshWorkspace, 5000);
+  } catch (error) { $('login-error').textContent = I18n.error(error.message); }
+  finally { $('login-button').disabled = false; }
+});
+
+$('logout').addEventListener('click', async () => {
+  try { await api('/api/auth/logout', { method: 'POST' }); reset(); }
+  catch (error) { $('exams-status').textContent = t('signOutFailed', { message: I18n.error(error.message) }); }
+});
+$('copy-token').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(token); $('token-status').textContent = t('tokenCopied'); }
+  catch { $('token-status').textContent = t('copyTokenManually'); $('token').type = 'text'; $('token').select(); }
+});
+$('show-token').addEventListener('click', () => {
+  const reveal = $('token').type === 'password';
+  $('token').type = reveal ? 'text' : 'password';
+  $('show-token').textContent = t(reveal ? 'hide' : 'show');
+});
+
+function setDefaultExpiry() {
+  const expiry = new Date(Date.now() + 8 * 60 * 60 * 1000);
+  $('token-expires').value = new Date(expiry.getTime() - expiry.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
+
+function updateOrganizationInput() {
+  const creating = $('token-org').value === '__new__';
+  $('token-org-name').hidden = !creating;
+  $('token-org-name').required = creating;
+}
+
+$('token-org').addEventListener('change', updateOrganizationInput);
+
+async function refreshOrganizations(selectedId = '') {
+  if (!token) return;
+  const activeToken = token;
+  const entries = await api('/api/organizations');
+  if (activeToken !== token) return;
+  organizations = entries;
+  renderOrganizations();
+  const selected = selectedId || $('token-org').value;
+  $('token-org').replaceChildren(new Option(t('selectOrganization'), ''),
+    ...entries.map(org => new Option(org.name, org.id)),
+    new Option(t('newOrganization'), '__new__'));
+  $('token-org').value = [...$('token-org').options].some(option => option.value === selected) ? selected : entries.length ? entries[0].id : '__new__';
+  const uploadSelected = $('upload-org').value;
+  $('upload-org').replaceChildren(new Option(t('selectOrganization'), ''),
+    ...entries.map(org => new Option(org.name, org.id)));
+  $('upload-org').value = entries.some(org => org.id === uploadSelected) ? uploadSelected : entries[0]?.id || '';
+  updateUploadOrganization();
+  updateOrganizationInput();
+}
+
+$('refresh-organizations').addEventListener('click', async () => {
+  try { await refreshOrganizations(); await refreshTokens(); await refreshWorkspace(); }
+  catch (error) { $('organization-status').textContent = I18n.error(error.message); }
+});
+
+$('organization-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  $('create-organization').disabled = true;
+  try {
+    const organization = await api('/api/organizations', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: $('organization-name').value.trim() }) });
+    $('organization-name').value = '';
+    await refreshOrganizations(organization.id);
+    $('organization-status').textContent = t('organizationCreated', { name: organization.name });
+  } catch (error) { $('organization-status').textContent = I18n.error(error.message); }
+  finally { $('create-organization').disabled = false; }
+});
+
+function renderOrganizations() {
+  const nodes = organizations.map(org => {
+    const row = element('div', 'organization-row', '');
+    const info = element('div', 'organization-info', '');
+    info.append(element('strong', '', org.name), element('span', 'hint', t('organizationUsage', {
+      exams: org.examCount || 0, tokens: org.tokenCount || 0
+    })));
+    const actions = element('div', 'organization-actions', '');
+    const edit = element('button', 'secondary', t('edit'));
+    const remove = element('button', 'quiet danger', t('delete'));
+    remove.disabled = !!(org.examCount || org.tokenCount);
+    if (remove.disabled) remove.title = t('organizationInUse');
+    actions.append(edit, remove);
+    const editor = element('form', 'organization-editor', '');
+    editor.hidden = true;
+    const name = document.createElement('input');
+    name.value = org.name; name.required = true; name.maxLength = 150;
+    name.setAttribute('aria-label', t('editOrganizationName', { name: org.name }));
+    const save = element('button', '', t('save'));
+    save.type = 'submit';
+    const cancel = element('button', 'quiet', t('cancel'));
+    cancel.type = 'button';
+    cancel.addEventListener('click', () => { editor.hidden = true; info.hidden = false; actions.hidden = false; });
+    editor.append(name, save, cancel);
+    edit.addEventListener('click', () => { editor.hidden = false; info.hidden = true; actions.hidden = true; name.focus(); });
+    editor.addEventListener('submit', async event => {
+      event.preventDefault(); save.disabled = true;
+      try {
+        const updated = await api(`/api/organizations/${org.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: name.value.trim() }) });
+        await refreshOrganizations(); await refreshTokens(); await refreshWorkspace();
+        $('organization-status').textContent = t('organizationUpdated', { name: updated.name });
+      } catch (error) { $('organization-status').textContent = I18n.error(error.message); }
+      finally { save.disabled = false; }
+    });
+    const confirmation = element('div', 'organization-confirmation', '');
+    confirmation.hidden = true;
+    const confirm = element('button', 'danger', t('deleteOrganization'));
+    const keep = element('button', 'quiet', t('cancel'));
+    confirmation.append(element('p', 'hint', t('deleteOrganizationConfirm', { name: org.name })), confirm, keep);
+    keep.addEventListener('click', () => { confirmation.hidden = true; });
+    remove.addEventListener('click', () => { confirmation.hidden = false; });
+    confirm.addEventListener('click', async () => {
+      confirm.disabled = true;
+      try {
+        await api(`/api/organizations/${org.id}`, { method: 'DELETE' });
+        await refreshOrganizations();
+        $('organization-status').textContent = t('organizationDeleted', { name: org.name });
+      } catch (error) { $('organization-status').textContent = I18n.error(error.message); }
+      finally { confirm.disabled = false; }
+    });
+    row.append(info, actions, editor, confirmation);
+    return row;
+  });
+  if (!nodes.length) nodes.push(element('p', 'empty', t('noOrganizations')));
+  $('organizations').replaceChildren(...nodes);
+}
+
+$('issue-token-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  $('issue-token-button').disabled = true;
+  $('issued-token-status').textContent = '';
+  try {
+    const username = $('token-user').value.trim();
+    const expiresAt = new Date($('token-expires').value).toISOString();
+    const creating = $('token-org').value === '__new__';
+    const organization = creating ? { organizationName: $('token-org-name').value.trim() } : { orgId: $('token-org').value };
+    const issued = await api('/api/tokens', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, expiresAt, ...organization }) });
+    $('issued-token-status').textContent = t('tokenCreated', { username });
+    $('token-user').value = '';
+    $('token-org-name').value = '';
+    setDefaultExpiry();
+    await refreshOrganizations(issued.orgId);
+    await refreshTokens();
+  } catch (error) { $('issued-token-status').textContent = I18n.error(error.message); }
+  finally { $('issue-token-button').disabled = false; }
+});
+$('refresh-tokens').addEventListener('click', refreshTokens);
+
+async function refreshTokens() {
+  if (!token) return;
+  const activeToken = token;
+  try {
+    const entries = await api('/api/tokens');
+    if (activeToken !== token) return;
+    const nodes = entries.map(entry => {
+      const row = element('div', 'issued-token', '');
+      const info = element('div', 'issued-token-info', '');
+      const state = t(entry.revokedAt ? 'revoked' : new Date(entry.expiresAt) <= new Date() ? 'expired' : 'active');
+      info.append(element('strong', '', entry.username), element('span', 'hint', `${entry.organizationName || t('unassigned')} · ${state} · ${new Date(entry.expiresAt).toLocaleString(I18n.locale)}`));
+      const value = document.createElement('input');
+      value.type = 'password';
+      value.readOnly = true;
+      value.value = entry.token;
+      value.setAttribute('aria-label', t('tokenForUser', { username: entry.username }));
+      const actions = element('div', 'token-actions', '');
+      const show = element('button', 'quiet', t('show'));
+      show.type = 'button';
+      show.addEventListener('click', () => {
+        value.type = value.type === 'password' ? 'text' : 'password';
+        show.textContent = t(value.type === 'password' ? 'show' : 'hide');
+      });
+      const copy = element('button', 'secondary', t('copy'));
+      copy.type = 'button';
+      copy.addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText(entry.token); $('issued-token-status').textContent = t('userTokenCopied', { username: entry.username }); }
+        catch { value.type = 'text'; value.select(); $('issued-token-status').textContent = t('copyTokenManually'); }
+      });
+      const revoke = element('button', 'quiet danger', t('revoke'));
+      revoke.type = 'button';
+      revoke.disabled = !!entry.revokedAt;
+      revoke.addEventListener('click', async () => {
+        try { await api(`/api/tokens/${entry.id}`, { method: 'DELETE' }); $('issued-token-status').textContent = t('userTokenRevoked', { username: entry.username }); await refreshTokens(); }
+        catch (error) { $('issued-token-status').textContent = I18n.error(error.message); }
+      });
+      actions.append(show, copy, revoke);
+      row.append(info, value, actions);
+      return row;
+    });
+    if (!nodes.length) nodes.push(element('p', 'empty', t('noTokens')));
+    $('issued-tokens').replaceChildren(...nodes);
+  } catch (error) { $('issued-token-status').textContent = I18n.error(error.message); }
+}
+
+$('upload-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const file = $('file').files[0];
+  if (!file || !/\.(zip|pdf)$/i.test(file.name) || !file.size || file.size > 200 * 1024 * 1024) { $('upload-status').textContent = t('invalidUpload'); return; }
+  const isPdf = /\.pdf$/i.test(file.name);
+  $('upload-button').disabled = true;
+  $('upload-status').textContent = t(isPdf ? 'uploadingPdf' : 'uploadingPackage');
+  const data = new FormData();
+  data.append('file', file);
+  if (!isPdf) data.append('type', $('type').value);
+  const existingExamId = $('exam-select').value;
+  if (existingExamId) data.append('examId', existingExamId);
+  data.append('orgId', $('upload-org').value);
+  try {
+    const result = await api(isPdf ? '/api/pdfs' : '/api/jobs', { method: 'POST', body: data });
+    $('upload-status').textContent = isPdf ? ({
+      WAITING_XML: t('pdfWaiting'),
+      STORED: t('pdfStored', { type: I18n.type(result.analysisType) }),
+      RETRY: t('pdfRetry'),
+    }[result.status] || t('pdfAccepted')) : ({
+      SUCCEEDED: t('recordingAlreadyAnalyzed'),
+      RUNNING: t('recordingAlreadyRunning'),
+      RETRY: t('recordingAwaitingRetry')
+    }[result.job.status] || t('packageAccepted'));
+    $('file').value = '';
+    updateUploadType();
+    await refreshOrganizations();
+    await refreshWorkspace();
+  } catch (error) { $('upload-status').textContent = I18n.error(error.message); }
+  finally { $('upload-button').disabled = false; }
+});
+$('refresh').addEventListener('click', refreshWorkspace);
+
+function updateUploadType() {
+  const isPdf = /\.pdf$/i.test($('file').files[0]?.name || '');
+  $('type').disabled = isPdf;
+  $('type').setAttribute('aria-describedby', isPdf ? 'pdf-hint' : '');
+  if (isPdf) $('type').value = 'AUTO';
+  $('exam-select').disabled = !isPdf;
+  if (!isPdf) $('exam-select').value = '';
+  const automatic = $('exam-select').options[0];
+  if (automatic) automatic.textContent = t(isPdf ? 'matchAutomatically' : 'newXmlExam');
+  updateUploadOrganization();
+}
+
+$('file').addEventListener('change', updateUploadType);
+
+function updateUploadOrganization() {
+  const selectedExam = exams.find(exam => exam.id === $('exam-select').value);
+  $('upload-org').disabled = !!selectedExam?.orgId;
+  if (selectedExam?.orgId) $('upload-org').value = selectedExam.orgId;
+}
+
+$('exam-select').addEventListener('change', updateUploadOrganization);
+
+async function refreshExams() {
+  if (!token) return;
+  const activeToken = token;
+  const entries = await api('/api/exams');
+  if (activeToken !== token) return;
+  const selected = $('exam-select').value;
+  exams = entries;
+  const isPdf = /\.pdf$/i.test($('file').files[0]?.name || '');
+  $('exam-select').replaceChildren(new Option(t(isPdf ? 'matchAutomatically' : 'newXmlExam'), ''), ...entries.map(exam => {
+    const patient = exam.patientName || exam.patientId || t('unknownPatient');
+    const organization = organizations.find(org => org.id === exam.orgId)?.name || t('unassigned');
+    const time = exam.examTime ? new Date(exam.examTime).toLocaleString(I18n.locale) : t('unknownTime');
+    const age = exam.ageYears == null ? '' : ` · ${t('age', { age: exam.ageYears })}`;
+    const type = exam.type ? I18n.type(exam.type) : t('waitingXml');
+    return new Option(`${patient}${age} · ${organization} · ${time} · ${type}`, exam.id);
+  }));
+  $('exam-select').value = entries.some(exam => exam.id === selected) ? selected : '';
+  $('exam-select').disabled = !isPdf;
+  updateUploadOrganization();
+}
+
+function element(tag, className, text) {
+  const node = document.createElement(tag);
+  node.className = className;
+  node.textContent = text;
+  return node;
+}
+
+function formatDuration(milliseconds) {
+  if (milliseconds < 1000) return t('durationMilliseconds', { value: milliseconds });
+  const seconds = Math.round(milliseconds / 100) / 10;
+  const minutes = Math.floor(seconds / 60);
+  const remainder = (seconds % 60).toFixed(1);
+  return minutes ? t('durationMinutes', { minutes, seconds: remainder }) : t('durationSeconds', { value: remainder });
+}
+
+async function downloadArtifact(path) {
+  try {
+    const download = await api(path);
+    const url = new URL(download.url);
+    if (url.protocol !== 'https:') throw new Error(t('invalidDownload'));
+    window.location.assign(url.href);
+  } catch (error) { $('exams-status').textContent = I18n.error(error.message); }
+}
+
+function renderRecording(view) {
+  const job = view.job;
+  const row = element('div', 'recording', '');
+  const header = element('div', 'recording-header', '');
+  const info = element('div', '', '');
+  const type = I18n.type(job.analysisType || job.requestedType);
+  const time = job.recordingTime ? ` · ${new Date(job.recordingTime).toLocaleTimeString(I18n.locale)}` : '';
+  const duration = job.analysisDurationMs == null ? '' : ` · ${t('analysisDuration', { duration: formatDuration(job.analysisDurationMs) })}`;
+  const attempts = job.attemptCount ? ` · ${t('analysisAttempts', { count: job.attemptCount })}` : '';
+  info.append(element('div', 'job-name', `${t('recordingHeading', { type })}${time}`), element('div', 'job-meta', `${job.originalName}${duration}${attempts}`));
+  header.append(info, element('span', `job-state ${job.status}`, t(`status${job.status}`)));
+  const details = element('div', 'job-details', I18n.error(job.errorMessage || ''));
+  if (job.status === 'RETRY' && job.retryAt) details.append(element('p', 'hint',
+    t('nextRetry', { time: new Date(job.retryAt).toLocaleString(I18n.locale) })));
+  if (job.status === 'FAILED') {
+    const retry = element('button', 'secondary', t('retryAnalysis'));
+    retry.disabled = retryingJobs.has(job.id);
+    retry.addEventListener('click', async () => {
+      retryingJobs.add(job.id);
+      retry.disabled = true;
+      try {
+        await api(`/api/jobs/${job.id}/retry`, { method: 'POST' });
+        await refreshWorkspace();
+        $('exams-status').textContent = t('analysisRetryQueued');
+      } catch (error) { $('exams-status').textContent = I18n.error(error.message); }
+      finally { retryingJobs.delete(job.id); retry.disabled = false; }
+    });
+    details.append(retry);
+  }
+  for (const input of view.inputs) {
+    const isXml = /\.xml$/i.test(input.fileName);
+    const button = element('button', 'secondary', t(isXml ? 'downloadXml' : 'downloadSourcePdf'));
+    button.addEventListener('click', () => downloadArtifact(`/api/jobs/${job.id}/inputs/${input.id}/download`));
+    details.append(button);
+  }
+  for (const output of view.outputs) {
+    const button = element('button', 'secondary', t('downloadFile', { filename: output.fileName }));
+    button.addEventListener('click', () => downloadArtifact(`/api/jobs/${job.id}/outputs/${output.id}/download`));
+    details.append(button);
+  }
+  row.append(header, details);
+  return row;
+}
+
+function renderExam(view) {
+  const exam = view.exam;
+  const card = element('article', 'exam', '');
+  const header = element('div', 'exam-header', '');
+  const info = element('div', '', '');
+  const patient = exam.patientName || exam.patientId || t('examId', { id: exam.id.slice(0, 8) });
+  const age = exam.ageYears == null ? '' : ` · ${t('age', { age: exam.ageYears })}`;
+  const gender = exam.sex === 'M' ? t('male') : exam.sex === 'F' ? t('female') : '';
+  const organization = organizations.find(org => org.id === exam.orgId)?.name || t('unassigned');
+  const time = exam.examTime ? new Date(exam.examTime).toLocaleString(I18n.locale) : t('unknownTime');
+  info.append(element('div', 'job-name', `${patient}${age}${gender ? ` · ${gender}` : ''}`),
+    element('div', 'job-meta', `${organization} · ${time}`));
+  const type = exam.type ? I18n.type(exam.type) : t('waitingXml');
+  const state = exam.completedAt ? t('examFinished') : view.recordings.some(recording => recording.job.status === 'SUCCEEDED')
+    ? t('waitingSourcePdf') : t(exam.type ? 'examProcessing' : 'waitingXml');
+  const badges = element('div', 'exam-badges', '');
+  badges.append(element('span', 'pill', type), element('span', 'pill', state));
+  header.append(info, badges);
+  const recordings = element('div', 'recordings', '');
+  for (const recording of view.recordings) recordings.append(renderRecording(recording));
+  if (!view.recordings.length) recordings.append(element('p', 'hint', exam.type
+    ? t('noAccessibleRecordings') : t('waitingRecording')));
+  card.append(header, recordings);
+  return card;
+}
+
+async function refreshWorkspace() {
+  if (!token || refreshing) return;
+  refreshing = true;
+  const activeToken = token;
+  try {
+    await refreshExams();
+    const recent = await api('/api/exams/recent');
+    if (activeToken !== token) return;
+    $('exams-status').textContent = t('recentHint');
+    const nodes = recent.map(renderExam);
+    if (!nodes.length) nodes.push(element('p', 'empty', t('noExams')));
+    $('exams').replaceChildren(...nodes);
+  } catch (error) { $('exams-status').textContent = I18n.error(error.message); }
+  finally { refreshing = false; }
+}

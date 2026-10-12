@@ -1,0 +1,283 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <assembly alias="System.Windows.Forms" name="System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+  <data name="BSP_logo_full_vertical" type="System.Resources.ResXFileRef, System.Windows.Forms">
+    <value>BSP_logo_full_vertical.PNG;System.Drawing.Bitmap, System.Drawing, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a</value>
+  </data>
+  <data name="BSP_logo_horiz" type="System.Resources.ResXFileRef, System.Windows.Forms">
+    <value>BSP logo horiz.PNG;System.Drawing.Bitmap, System.Drawing, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a</value>
+  </data>
+  <data name="Female" xml:space="preserve">
+    <value>Female</value>
+  </data>
+  <data name="HQPrintMsg" xml:space="preserve">
+    <value>HyperQ - please note leads:</value>
+  </data>
+  <data name="HyperQInconclusive" xml:space="preserve">
+    <value>HyperQ Inconclusive</value>
+  </data>
+  <data name="InvalidPassword" xml:space="preserve">
+    <value>Invalid Password</value>
+  </data>
+  <data name="LicenseSoftHaspNotConnected" xml:space="preserve">
+    <value>Invalid Product Key. Please try again.</value>
+  </data>
+  <data name="InvalidQRSEdit" xml:space="preserve">
+    <value>Impossible to edit the QRS because the test is old format</value>
+  </data>
+  <data name="HyperQNotAvailable" xml:space="preserve">
+    <value>HyperQ Not Available</value>
+  </data>
+  <data name="QRSDuration" xml:space="preserve">
+    <value>QRS Duration: </value>
+  </data>
+  <data name="HyperQSummaryNotAvailable" xml:space="preserve">
+    <value>HyperQ Summary Not Available</value>
+  </data>
+  <data name="LabelHyperQNegative" xml:space="preserve">
+    <value>HyperQ Changes within Normal Range</value>
+  </data>
+  <data name="LabelHyperQNegative2" xml:space="preserve">
+    <value>HyperQ Negative (view data)</value>
+  </data>
+  <data name="LabelHyperQPositive" xml:space="preserve">
+    <value>Significant HyperQ Changes</value>
+  </data>
+  <data name="LabelMinutes" xml:space="preserve">
+    <value>min</value>
+  </data>
+  <data name="Male" xml:space="preserve">
+    <value>Male</value>
+  </data>
+  <data name="NoisyLeads" xml:space="preserve">
+    <value> Noisy </value>
+  </data>
+  <data name="NoReduction" xml:space="preserve">
+    <value>No Reduction</value>
+  </data>
+  <data name="ProgressLabel" xml:space="preserve">
+    <value>HyperQ Analyzer Stress</value>
+  </data>
+  <data name="SummaryECGInsufficient" xml:space="preserve">
+    <value>Insufficient signal quality</value>
+  </data>
+  <data name="SummaryEquivocal" xml:space="preserve">
+    <value>HyperQ Index equivocal</value>
+  </data>
+  <data name="SummaryHR" xml:space="preserve">
+    <value>Insufficient heart rate increase</value>
+  </data>
+  <data name="SummaryInvalidTime" xml:space="preserve">
+    <value>Invalid test onset/offset points</value>
+  </data>
+  <data name="SummaryQRS" xml:space="preserve">
+    <value>Wide QRS duration</value>
+  </data>
+  <data name="SummaryRecoveryECG" xml:space="preserve">
+    <value>Recovery period is too short</value>
+  </data>
+  <data name="SummaryRestECG" xml:space="preserve">
+    <value>Rest period is too short</value>
+  </data>
+  <data name="_801_fg_top" type="System.Resources.ResXFileRef, System.Windows.Forms">
+    <value>801 fg top.png;System.Drawing.Bitmap, System.Drawing, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a</value>
+  </data>
+  <data name="LicenseHaspNotConnected" xml:space="preserve">
+    <value>The Hasp Key is not connected. Plug in the Hasp Key to perform new test.</value>
+  </data>
+  <data name="LicenseLowTestNumberLine1" xml:space="preserve">
+    <value>There are {0} test(s) left.</value>
+  </data>
+  <data name="LicenseTitle" xml:space="preserve">
+    <value>License</value>
+  </data>
+  <data name="NoDatFileMsg" xml:space="preserve">
+    <value>The data files for the given test are missing</value>
+  </data>
+  <data name="NoDatFileTitle" xml:space="preserve">
+    <value>HyperQ Analyzer Stress</value>
+  </data>
+  <data name="Print" xml:space="preserve">
+    <value>Print</value>
+  </data>
+  <data name="PrintMsg" xml:space="preserve">
+    <value>No data is loaded. Select an exercise data file or start a stress test to print.</value>
+  </data>
+  <data name="OpenHelpFileError" xml:space="preserve">
+    <value>Failed to open the help file. Please contact BSP support.</value>
+  </data>
+  <data name="SummaryPostureChange" xml:space="preserve">
+    <value>Suspected posture change during the test</value>
+  </data>
+  <data name="ProductVersion" xml:space="preserve">
+    <value>2.0.0</value>
+  </data>
+  <data name="_402_graph_row" type="System.Resources.ResXFileRef, System.Windows.Forms">
+    <value>402 graph row.png;System.Drawing.Bitmap, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a</value>
+  </data>
+  <data name="_402_graph_row_big" type="System.Resources.ResXFileRef, System.Windows.Forms">
+    <value>402 graph row big.png;System.Drawing.Bitmap, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a</value>
+  </data>
+  <data name="_402_small_graph_row_big" type="System.Resources.ResXFileRef, System.Windows.Forms">
+    <value>402 small graph row big.png;System.Drawing.Bitmap, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a</value>
+  </data>
+  <data name="FileReadError" xml:space="preserve">
+    <value>Error reading file</value>
+  </data>
+  <data name="LicenseInvalid" xml:space="preserve">
+    <value>Invalid Product Key. Please try again.</value>
+  </data>
+  <data name="LicenseLowTestNumberLine2" xml:space="preserve">
+    <value>Please contact your BSP sales representative.</value>
+  </data>
+  <data name="LicenseNotAvailable" xml:space="preserve">
+    <value>HyperQ License not available for this computer!</value>
+  </data>
+  <data name="LicenseUpdate" xml:space="preserve">
+    <value>HyperQ License update for this computer</value>
+  </data>
+  <data name="LicenseTypeLimitedDongle" xml:space="preserve">
+    <value>{0} Tests Remaining (Dongle)</value>
+  </data>
+  <data name="LicenseTypeLimitedSoftware" xml:space="preserve">
+    <value>{0} Tests Remaining (Software)</value>
+  </data>
+  <data name="LicenseTypeNoLicense" xml:space="preserve">
+    <value>No License</value>
+  </data>
+  <data name="LicenseTypeUnlimitedDongle" xml:space="preserve">
+    <value>Unlimited License (Dongle)</value>
+  </data>
+  <data name="LicenseTypeUnlimitedSoftware" xml:space="preserve">
+    <value>Unlimited License (Software)</value>
+  </data>
+  <data name="SettingsAbsReductionError" xml:space="preserve">
+    <value>HQ ABS Reduction must be between 0 and 10</value>
+  </data>
+  <data name="SettingsErrorTitle" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="SettingsRelReductionError" xml:space="preserve">
+    <value>HQ Rel Reduction must be between 0 and 100</value>
+  </data>
+  <data name="LabelPositiveLeads" xml:space="preserve">
+    <value>Lead(s)</value>
+  </data>
+</root>

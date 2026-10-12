@@ -1,0 +1,173 @@
+package com.cib.workflow.jobs;
+
+import com.cib.workflow.ApiException;
+import com.cib.workflow.AppProperties;
+import com.cib.workflow.auth.AuthService.Identity;
+import com.cib.workflow.storage.ObjectStore;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Comparator;
+import java.util.List;
+import java.util.UUID;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+
+@Service
+public class JobService {
+    private final JobRepository jobs;
+    private final AppProperties properties;
+    private final ObjectStore storage;
+    private final ZipExtractor zip;
+    private final ExamMetadataParser metadataParser;
+    private final RecordingInspector inspector;
+    private final ArtifactCleanup cleanup;
+    private final PdfService pdfs;
+    private final ExamUploadAccess access;
+    public JobService(JobRepository jobs, AppProperties properties, ObjectStore storage,
+                      ZipExtractor zip, ExamMetadataParser metadataParser, RecordingInspector inspector,
+                      ArtifactCleanup cleanup, PdfService pdfs, ExamUploadAccess access) {
+        this.jobs = jobs; this.properties = properties; this.storage = storage;
+        this.zip = zip; this.metadataParser = metadataParser; this.inspector = inspector;
+        this.cleanup = cleanup;
+        this.pdfs = pdfs; this.access = access;
+    }
+
+    public synchronized JobView submit(Identity user, AnalysisType type, String examId, String requestedOrgId,
+                                       MultipartFile file) throws IOException {
+        String orgId = access.organization(user, examId, requestedOrgId);
+        if (file.isEmpty()) throw new ApiException(HttpStatus.BAD_REQUEST, "Select a nonempty ZIP package.");
+        if (file.getSize() > 200L * 1024 * 1024) throw new ApiException(HttpStatus.CONTENT_TOO_LARGE, "ZIP exceeds 200 MB.");
+        String name = file.getOriginalFilename() == null ? "recording.zip" : file.getOriginalFilename().replace('\\', '/');
+        name = name.substring(name.lastIndexOf('/') + 1);
+        if (name.length() > 255 || !name.toLowerCase(java.util.Locale.ROOT).endsWith(".zip")) throw new ApiException(HttpStatus.BAD_REQUEST, "Select a ZIP file with a name under 256 characters.");
+        String id = UUID.randomUUID().toString();
+        Path directory = properties.workDirectory().toAbsolutePath().normalize().resolve(id);
+        Files.createDirectories(directory);
+        String inputKey = null;
+        try {
+            file.transferTo(directory.resolve("upload.zip"));
+            Path input = directory.resolve("input");
+            Path xml = zip.extract(directory.resolve("upload.zip"), input);
+            var metadata = metadataParser.parse(xml);
+            AnalysisType detected = inspector.inspect(xml, input);
+            if (type != AnalysisType.AUTO && type != detected) {
+                throw new InvalidPackageException("Selected analysis type does not match the recording XML. Use automatic detection or the correct type.");
+            }
+            jobs.validateExam(examId, user.username(), orgId, user.admin(), metadata);
+            String fingerprint = RecordingFingerprint.of(xml, input);
+            var duplicate = jobs.duplicate(user.username(), orgId, fingerprint);
+            if (duplicate.isPresent()) {
+                var existing = duplicate.get();
+                if (examId != null && !examId.isBlank() && !examId.equals(existing.examId())) {
+                    throw new ApiException(HttpStatus.BAD_REQUEST, "An identical XML belongs to another exam. Select that exam or use automatic matching.");
+                }
+                if (existing.status().equals("FAILED")) {
+                    requireQueueCapacity();
+                    Path saved = properties.workDirectory().toAbsolutePath().normalize().resolve(existing.id());
+                    Files.createDirectories(saved);
+                    Files.copy(directory.resolve("upload.zip"), saved.resolve("upload.zip"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                    jobs.retry(existing.id());
+                }
+                deleteDirectory(directory);
+                return get(existing.id(), user);
+            }
+            requireQueueCapacity();
+            String prefix = properties.cos().prefix().replaceAll("^/+|/+$", "");
+            String stem = xml.getFileName().toString().replaceFirst("(?i)\\.xml$", "");
+            inputKey = (prefix.isEmpty() ? "" : prefix + "/") + orgId + "/" + stem + "/" + id
+                    + "/" + xml.getFileName();
+            String inputUrl = storage.upload(inputKey, xml);
+            var artifact = new JobRepository.StoredArtifact(xml.getFileName().toString(), inputKey,
+                    inputUrl, Files.size(xml));
+            deleteDirectory(input);
+            jobs.insert(id, user.username(), name, type, detected, examId, orgId, user.admin(), metadata, artifact, fingerprint);
+        } catch (Exception e) {
+            if (inputKey != null) {
+                try { storage.delete(inputKey); }
+                catch (Exception cleanup) { e.addSuppressed(cleanup); }
+            }
+            deleteDirectory(directory);
+            throw e;
+        }
+        cleanup.run();
+        pdfs.processReady();
+        return get(id, user);
+    }
+    public synchronized JobView retry(String id, Identity user) {
+        var job = owned(id, user);
+        if (List.of("QUEUED", "RUNNING", "RETRY").contains(job.status())) return get(id, user);
+        if (!job.status().equals("FAILED")) throw new ApiException(HttpStatus.CONFLICT, "Only failed recordings can be retried.");
+        Path archive = properties.workDirectory().toAbsolutePath().normalize().resolve(id).resolve("upload.zip");
+        if (!Files.isRegularFile(archive)) throw new ApiException(HttpStatus.CONFLICT,
+                "Saved ZIP is unavailable. Upload the original ZIP again to retry.");
+        requireQueueCapacity();
+        jobs.retry(id);
+        return get(id, user);
+    }
+    private void requireQueueCapacity() {
+        if (jobs.pending() >= properties.maxPendingJobs()) throw new ApiException(HttpStatus.TOO_MANY_REQUESTS,
+                "The processing queue is full. Try again later.");
+    }
+    public List<JobRepository.Job> list(Identity user) { return jobs.list(user.username(), user.orgId(), user.admin()); }
+    public List<JobRepository.Exam> exams(Identity user) { return jobs.exams(user.username(), user.orgId(), user.admin()); }
+
+    @Transactional(readOnly = true)
+    public List<ExamView> recentExams(Identity user) {
+        var recent = jobs.recentExams(user.username(), user.orgId(), user.admin());
+        var recordings = jobs.recordingsForExams(recent.stream().map(JobRepository.Exam::id).toList(),
+                user.username(), user.orgId(), user.admin());
+        var artifacts = jobs.artifactsForJobs(recordings.stream().map(JobRepository.Job::id).toList());
+        var accessiblePdfs = pdfs.accessibleIds(artifacts.values().stream().flatMap(List::stream)
+                .filter(a -> a.kind().equals("INPUT") && !isXml(a)).map(JobRepository.Artifact::id).toList(), user);
+        var grouped = recordings.stream().collect(Collectors.groupingBy(JobRepository.Job::examId,
+                Collectors.mapping(job -> view(job, artifacts.getOrDefault(job.id(), List.of()), accessiblePdfs::contains),
+                        Collectors.toList())));
+        return recent.stream().map(exam -> new ExamView(exam, grouped.getOrDefault(exam.id(), List.of()))).toList();
+    }
+
+    public JobView get(String id, Identity user) {
+        var job = owned(id, user);
+        var artifacts = jobs.artifacts(id);
+        return view(job, artifacts, artifactId -> pdfs.canAccess(artifactId, user));
+    }
+    private JobView view(JobRepository.Job job, List<JobRepository.Artifact> artifacts, Predicate<String> pdfAccess) {
+        return new JobView(job, artifacts.stream().filter(a -> a.kind().equals("INPUT")
+                        && (isXml(a) || pdfAccess.test(a.id()))).toList(),
+                artifacts.stream().filter(a -> a.kind().equals("OUTPUT")).toList());
+    }
+    public java.net.URI download(String id, String artifactId, String kind, Identity user) {
+        owned(id, user);
+        var artifact = jobs.artifacts(id).stream()
+                .filter(a -> a.id().equals(artifactId) && a.kind().equals(kind)
+                        && (!kind.equals("INPUT") || isXml(a) || pdfs.canAccess(a.id(), user))).findFirst()
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Artifact not found."));
+        return storage.downloadUrl(artifact.objectKey());
+    }
+    public java.net.URI downloadInput(String id, Identity user) {
+        owned(id, user);
+        var artifact = jobs.artifacts(id).stream().filter(a -> a.kind().equals("INPUT") && isXml(a)).findFirst()
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Input not found."));
+        return storage.downloadUrl(artifact.objectKey());
+    }
+    private JobRepository.Job owned(String id, Identity user) {
+        return jobs.find(id, user.username(), user.orgId(), user.admin())
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Job not found."));
+    }
+    private boolean isXml(JobRepository.Artifact artifact) {
+        return artifact.fileName().toLowerCase(java.util.Locale.ROOT).endsWith(".xml");
+    }
+    static void deleteDirectory(Path directory) throws IOException {
+        if (!Files.exists(directory)) return;
+        try (var paths = Files.walk(directory)) {
+            for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) Files.deleteIfExists(path);
+        }
+    }
+    public record JobView(JobRepository.Job job, List<JobRepository.Artifact> inputs,
+                          List<JobRepository.Artifact> outputs) { }
+    public record ExamView(JobRepository.Exam exam, List<JobView> recordings) { }
+}

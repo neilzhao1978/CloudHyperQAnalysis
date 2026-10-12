@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title data-i18n="title">HyperQ · Analysis workspace</title>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/token-management.css">
+  <script src="/i18n.js" defer></script>
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header><a href="/" class="brand"><span class="mark">H</span> HyperQ <span class="muted" data-i18n="workspaceBrand">/ Analysis workspace</span></a><button id="logout" class="quiet" data-i18n="signOut" hidden>Sign out</button></header>
+  <main>
+    <section id="login-panel" class="login-layout">
+      <div class="intro"><p class="eyebrow" data-i18n="introEyebrow">STRESS & REST ANALYSIS</p><h1><span data-i18n="introRecordings">Your recordings.</span><br><span data-i18n="introResults">Your results.</span><br><span data-i18n="introWorkspace">One workspace.</span></h1><p class="lede" data-i18n="introDescription">Submit a recording package, follow its progress, and access the completed analysis.</p><div class="flow"><span data-i18n="stepUpload">01 / Upload</span><span data-i18n="stepAnalyze">02 / Analyze</span><span data-i18n="stepReview">03 / Review</span></div></div>
+      <form id="login-form" class="card login-card">
+        <p class="eyebrow" data-i18n="adminAccess">ADMIN ACCESS</p><h2 data-i18n="signIn">Sign in</h2>
+        <label for="username" data-i18n="username">Username</label><input id="username" name="username" autocomplete="username" maxlength="100" required>
+        <label for="password" data-i18n="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" maxlength="100" required>
+        <button id="login-button" type="submit"><span data-i18n="signIn">Sign in</span> <span aria-hidden="true">→</span></button>
+        <p id="login-error" class="error" role="alert"></p>
+      </form>
+    </section>
+    <section id="workspace" hidden>
+      <div class="page-title"><div><p class="eyebrow" data-i18n="workspaceEyebrow">ANALYSIS WORKSPACE</p><h1 data-i18n="workspaceHeading">Start with a recording.</h1><p class="muted" data-i18n="workspaceDescription">Upload a Stress or Rest ZIP package, or attach a source PDF.</p></div><span class="pill" id="account"></span></div>
+      <div class="workspace-grid">
+        <form id="upload-form" class="card">
+          <h2 data-i18n="uploadHeading">Upload recording or PDF</h2><label for="exam-select" data-i18n="exam">Exam</label><select id="exam-select"><option value="" data-i18n="matchAutomatically">Match automatically</option></select>
+          <label for="upload-org" data-i18n="organization">Organization</label><select id="upload-org" required><option value="" data-i18n="selectOrganization">Select organization</option></select>
+          <label for="type" data-i18n="recordingType">Recording type</label><select id="type"><option value="AUTO" data-i18n="detectAutomatically">Detect automatically</option><option value="STRESS" data-i18n="stress">Stress</option><option value="REST" data-i18n="rest">Rest</option></select>
+          <label for="file" data-i18n="recordingFile">Recording ZIP or source PDF</label><input id="file" type="file" accept=".zip,application/zip,.pdf,application/pdf" required>
+          <p class="hint" data-i18n="matchingHint">Each distinct XML is a separate exam. Source PDFs match its complete filename within the same organization.</p>
+          <p id="pdf-hint" class="hint" data-i18n="pdfHint">A PDF must have the exact same name as its XML, including the time, with .pdf instead of .xml. It waits for that XML to determine Rest or Stress.</p>
+          <button id="upload-button" type="submit"><span data-i18n="upload">Upload</span> <span aria-hidden="true">↑</span></button>
+          <p id="upload-status" role="status" class="hint"></p>
+        </form>
+        <div class="card token-card"><p class="eyebrow" data-i18n="adminSession">ADMIN SESSION</p><h2 data-i18n="accessToken">Your access token</h2><label for="token" data-i18n="bearerToken">Bearer token</label><input id="token" type="password" readonly spellcheck="false"><div class="button-row"><button id="copy-token" type="button" class="secondary" data-i18n="copyToken">Copy token</button><button id="show-token" type="button" class="quiet" data-i18n="show">Show</button></div><p id="expiry" class="hint"></p><p id="token-status" class="hint" role="status"></p></div>
+      </div>
+      <section class="card jobs-card" id="organization-management">
+        <div class="section-title"><h2 data-i18n="manageOrganizations">Organizations</h2><button id="refresh-organizations" type="button" class="quiet" data-i18n="refresh">Refresh</button></div>
+        <form id="organization-form" class="organization-form">
+          <div><label for="organization-name" data-i18n="organizationName">Organization name</label><input id="organization-name" maxlength="150" autocomplete="off" required></div>
+          <button id="create-organization" type="submit" data-i18n="createOrganization">Create organization</button>
+        </form>
+        <p id="organization-status" class="hint" role="status"></p>
+        <div id="organizations" class="organizations"></div>
+      </section>
+      <section class="tokens-section">
+        <div class="section-title"><h2 data-i18n="issuedTokens">Issued tokens</h2><button id="refresh-tokens" type="button" class="quiet" data-i18n="refresh">Refresh</button></div>
+        <form id="issue-token-form" class="token-form">
+          <div><label for="token-user" data-i18n="user">User</label><input id="token-user" autocomplete="off" maxlength="100" required pattern="[A-Za-z0-9._-]+"></div>
+          <div><label for="token-org" data-i18n="organization">Organization</label><select id="token-org" required><option value="" data-i18n="selectOrganization">Select organization</option><option value="__new__" data-i18n="newOrganization">Create new organization</option></select><input id="token-org-name" type="text" maxlength="150" autocomplete="off" placeholder="Organization name" aria-label="New organization name" data-i18n-placeholder="organizationName" data-i18n-label="newOrganizationName" hidden></div>
+          <div><label for="token-expires" data-i18n="expires">Expires</label><input id="token-expires" type="datetime-local" required></div>
+          <button id="issue-token-button" type="submit" data-i18n="createToken">Create token</button>
+        </form>
+        <p id="issued-token-status" class="hint" role="status"></p>
+        <div id="issued-tokens" class="issued-tokens"></div>
+      </section>
+      <section class="card jobs-card"><div class="section-title"><h2 data-i18n="recentExams">Recent exams</h2><button id="refresh" class="quiet" data-i18n="refresh">Refresh</button></div><p id="exams-status" class="hint" role="status"></p><div id="exams" class="exams"></div></section>
+    </section>
+  </main>
+  <footer>HyperQ <span data-i18n="footer">Recording analysis workspace</span></footer>
+</body>
+</html>

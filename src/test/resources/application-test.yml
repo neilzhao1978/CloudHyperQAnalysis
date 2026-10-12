@@ -1,0 +1,13 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:workflow;MODE=MySQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE
+    username: sa
+    password:
+app:
+  bootstrap:
+    username: tester
+    password: test-password-12345
+  worker-enabled: false
+  work-directory: ./target/test-jobs
+  cos:
+    prefix: tests

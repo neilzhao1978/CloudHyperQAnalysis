@@ -1,0 +1,55 @@
+package com.cib.workflow.jobs;
+
+import java.sql.Timestamp;
+import java.time.Instant;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+@Repository
+public class ExamQueueRepository {
+    private final JdbcTemplate db;
+
+    public ExamQueueRepository(JdbcTemplate db) { this.db = db; }
+
+    // Called only on artifact completion, in the same transaction that publishes those artifacts.
+    // Periodic scanning would put already-consumed exams back into the queue without a new upload.
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void enqueueIfReady(String examId) {
+        String type = db.queryForObject("SELECT type FROM exam WHERE id = ? FOR UPDATE", String.class, examId);
+        if (!"Rest".equals(type) && !"Stress".equals(type)) return;
+        boolean ready = db.queryForObject("""
+                SELECT COUNT(*) FROM exam e WHERE e.id = ?
+                  AND (SELECT COUNT(*) FROM analysis_job j WHERE j.exam_id = e.id) = 1
+                  AND NOT EXISTS (
+                      SELECT 1 FROM analysis_job j WHERE j.exam_id = e.id
+                        AND (j.status <> 'SUCCEEDED' OR j.analysis_type IS NULL OR j.analysis_type NOT IN ('REST', 'STRESS')
+                          OR NOT EXISTS (SELECT 1 FROM exam_artifact a WHERE a.job_id = j.id AND a.exam_id = e.id
+                              AND a.kind = 'INPUT' AND LOWER(a.file_name) LIKE '%.xml' AND a.size_bytes > 0)
+                          OR NOT EXISTS (SELECT 1 FROM exam_artifact a WHERE a.job_id = j.id AND a.exam_id = e.id
+                              AND a.kind = 'OUTPUT' AND RIGHT(LOWER(a.file_name), 4) = '_bsp' AND a.size_bytes > 0)
+                          OR NOT EXISTS (SELECT 1 FROM exam_artifact a WHERE a.job_id = j.id AND a.exam_id = e.id
+                              AND a.kind = 'OUTPUT' AND LOWER(a.file_name) LIKE '%.pdf' AND a.size_bytes > 0)
+                          OR NOT EXISTS (SELECT 1 FROM exam_artifact a WHERE a.job_id = j.id AND a.exam_id = e.id
+                              AND a.kind = 'OUTPUT' AND LOWER(a.file_name) LIKE '%.xlsx' AND a.size_bytes > 0)
+                          OR NOT EXISTS (SELECT 1 FROM uploaded_pdf p JOIN exam_artifact a ON a.id = p.id
+                              WHERE p.job_id = j.id AND p.exam_id = e.id AND p.status = 'STORED'
+                                AND p.analysis_type = j.analysis_type AND p.recording_time = j.recording_time
+                                AND a.job_id = j.id AND a.exam_id = e.id AND a.kind = 'INPUT'
+                                AND LOWER(a.file_name) LIKE '%.pdf' AND a.size_bytes > 0))
+                  )
+                  AND NOT EXISTS (SELECT 1 FROM uploaded_pdf p WHERE p.exam_id = e.id
+                      AND p.status NOT IN ('STORED', 'DISCARDED'))
+                """, Integer.class, examId) == 1;
+        if (!ready) return;
+        db.update("UPDATE exam SET completed_at = COALESCE(completed_at, ?) WHERE id = ?", Timestamp.from(Instant.now()), examId);
+        // Lock an existing row so an external consumer cannot delete it between checking and updating.
+        if (db.queryForList("SELECT exam_id FROM exam_queue WHERE exam_id = ? FOR UPDATE", String.class, examId).isEmpty()) {
+            db.update("INSERT INTO exam_queue(exam_id,type,entered_at) VALUES (?,?,?)",
+                    examId, type, Timestamp.from(Instant.now()));
+        } else {
+            db.update("UPDATE exam_queue SET type = ? WHERE exam_id = ?", type, examId);
+        }
+    }
+}

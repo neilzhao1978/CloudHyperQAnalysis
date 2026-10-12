@@ -1,0 +1,65 @@
+HyperQ Analysis -- Windows x64 portable release
+
+QUICK START
+1. Extract the entire ZIP into a writable folder. Paths containing spaces and
+   Chinese characters are supported. Do not run the app inside the ZIP.
+2. Copy config/environment.example.json to config/environment.json, then fill
+   in your database, administrator, and Tencent COS settings. Existing process
+   environment variables take precedence over the JSON file. Keep the configured
+   file private: passwords are loaded into the launch process's environment.
+3. Double-click check.cmd to verify the package and Windows requirements.
+4. Double-click start.cmd. Leave its console open and visit
+   http://localhost:8080/ (or the PORT you configured). Press Ctrl+C to stop.
+   Console logs are also saved to logs/service.log.
+
+INCLUDED
+- Java 27 runtime, application JAR, web interface, and database migrations.
+- Complete Stress and Rest analysis/report bundles, libraries, native DLLs,
+  language resources, and Excel templates.
+- Signed Microsoft x86 Visual C++ runtime DLLs beside each analyzer; a separate
+  Visual C++ redistributable installation is not needed.
+- Launchers and package/Windows requirement checks.
+No separate Java, Maven, Node.js, Python, .NET SDK, or Microsoft Excel installation
+is needed to run this package. Windows PowerShell 5.1 supplied with Windows is
+used by the launchers; PowerShell 7 is not required.
+
+REMAINING REQUIREMENTS
+- 64-bit Windows 10/11 or Windows Server 2016+ with .NET Framework 4.8 or newer
+  (the analyzers are x86; Windows supplies the Universal C Runtime).
+- Microsoft Print to PDF enabled and its printer named Microsoft Print to PDF.
+  Windows Print Spooler must be running. These Windows components cannot be
+  bundled as an application-private runtime with the current report generators.
+- The analyzer's valid license and any required vendor licensing driver or
+  hardware, accessible to the Windows account running the application.
+- A reachable MySQL 8.4+ database and a private Tencent COS bucket. Both can be
+  remote: no local MySQL installation is needed when DB_URL points to a server.
+  A web browser is needed to use the interface.
+
+DATABASE AND COS
+Create a dedicated UTF-8 database and grant the configured DB_USER access to it.
+The application creates/migrates its tables automatically. Set DB_URL, DB_USER,
+DB_PASSWORD, ADMIN_USERNAME, ADMIN_PASSWORD (12-100 characters), COS_REGION,
+COS_BUCKET, COS_SECRET_ID, and COS_SECRET_KEY. The COS account must be able to
+upload, download, and delete objects. Keep the bucket private.
+Example DB_URL:
+jdbc:mysql://db-server:3306/workflow_api?connectionTimeZone=UTC
+Changing ADMIN_PASSWORD does not reset an administrator already in the database.
+
+DATA AND UPGRADES
+WORK_DIRECTORY defaults to ./data and holds pending recordings/source PDFs.
+Keep that directory and the database across restarts/upgrades. To upgrade, extract
+the new ZIP to a new folder, use the same deployment environment or copy your
+private config/environment.json, and set WORK_DIRECTORY to the previous absolute
+data path. Back up the database before upgrading. Do not run two processing
+instances against the same database at once.
+
+BUILD AND INTEGRITY
+release-manifest.json lists relative package paths, sizes, and SHA-256 hashes.
+The ZIP also has a SHA-256 sidecar file. check.cmd verifies the immutable package
+files; local configuration, runtime data, and newly created logs are not included
+in the manifest. Analyzer data/report paths in bsp.properties were made relative
+for this release; algorithm settings and binaries are preserved.
+native-runtime-notices.txt records the Microsoft native runtime versions.
+Development credentials, licenses, patient recordings, generated reports, logs,
+and debug symbols are excluded. Runtime legal notices are under runtime/legal.
+This is a portable application package, not a Windows service installer.

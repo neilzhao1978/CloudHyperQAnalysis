@@ -1,0 +1,192 @@
+# HyperQ Workflow API
+
+A standalone Windows service for Stress and Rest recording analysis. It includes a small login/upload UI, expiring bearer tokens, a persistent job queue, Tencent Cloud COS artifact storage, and MySQL metadata. This project lives in `E:\git\CloudHyperQAnalysis`; the legacy application remains separately in `E:\Workflow`.
+
+The interface supports English and Simplified Chinese. On page load it chooses the first supported language in the browser's preferred-language list; Chinese language variants use Simplified Chinese, and unsupported languages fall back to English. Login, uploads, tokens, exam types/statuses, dates, durations, and known error messages use the selected language. Uploaded filenames, patient names, and organization names retain their original text. `docs/chinese-exams.png` shows the Chinese exam list with synthetic data.
+
+## Stack and prerequisites
+
+- JDK **27**, Spring Boot **4.1.1**, Tencent COS Java SDK **5.6.281**. Versions were checked against published release metadata on October 7, 2026. Spring Boot manages Spring Security, JDBC, Flyway, Jackson, and MySQL Connector/J versions.
+- Maven 3.9+, MySQL 8.4 or newer, and a private Tencent COS bucket.
+- Windows with .NET Framework 4.8 and the native prerequisites/licensing required by the supplied x86 analyzers. The Java process can be x64; each analyzer is a separate x86 process.
+
+The service uses Tomcat's NIO2 connector. This avoids a selector wakeup socket failure observed with JDK 27 on this Windows host; real HTTP startup is covered by an integration test.
+
+## Configure and run
+
+Create a dedicated database and user. Do not point this application at the legacy application's database. Flyway creates `app_user`, `organization`, `api_token`, `exam`, `analysis_job`, `exam_artifact`, `uploaded_pdf`, `exam_queue`, and `artifact_cleanup` on startup.
+
+```sql
+CREATE DATABASE workflow_api CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'workflow'@'localhost' IDENTIFIED BY 'replace-with-a-strong-password';
+GRANT ALL PRIVILEGES ON workflow_api.* TO 'workflow'@'localhost';
+```
+
+In PowerShell, from this project directory:
+
+```powershell
+$env:DB_URL = 'jdbc:mysql://localhost:3306/workflow_api?connectionTimeZone=UTC'
+$env:DB_USER = 'workflow'
+$env:DB_PASSWORD = '<database password>'
+$env:ADMIN_USERNAME = 'admin'
+$env:ADMIN_PASSWORD = '<a unique password of 12-100 characters>'
+$env:COS_REGION = 'ap-guangzhou'
+$env:COS_BUCKET = 'cloud-hyperq-analysis-1259366620'
+$env:COS_SECRET_ID = '<secret ID>'
+$env:COS_SECRET_KEY = '<secret key>'
+./scripts/maven.ps1 -B -ntp verify
+./scripts/start.ps1
+```
+
+Open [http://localhost:8080](http://localhost:8080). Only the configured admin can sign in with a password. The admin can issue and revoke API tokens for named users and choose each expiry. Token values and the admin password are stored as plain text in MySQL. The initial admin account is created when it is missing; changing `ADMIN_PASSWORD` later does not reset an existing password. A login token expires after eight hours by default, and signing out revokes it. The page keeps its login token only in memory, so a page reload requires another login.
+
+Flyway migration V2 replaces the old hashed-token table, invalidating previously issued tokens. Existing admin password hashes are converted to plain text on the first successful admin login. Users created for API tokens have no password and cannot sign in.
+
+Flyway V4 gives each existing job an exam with the same UUID and links its existing artifacts to that exam. Older recordings have no parsed patient details because their input XML was not retained in the database.
+
+Flyway V5 adds `exam.org_id` with a foreign key to `organization`. Historical exams remain unassigned because their organization was not recorded. New exams require an organization: API tokens use their assigned organization, and admin uploads select one explicitly.
+
+Flyway V6 renames `output_artifact` to `exam_artifact` and marks existing rows as `OUTPUT`. Each new job also stores its input XML as an `INPUT` artifact in private COS when the job is accepted. The input remains available if analysis fails.
+
+Flyway V7 adds `exam.age_years`. New exam demographics come from the recording XML's filename; the XML body is still inspected for recording type, waveform references, and safe parsing. Existing birth dates and patient IDs remain available for historical exams, but new filenames do not supply them.
+
+Flyway V11 adds `uploaded_pdf` to track source PDFs, their matching exam/XML, local staging, and COS storage status. A PDF-only exam has a null `type` until XML arrives.
+
+Flyway V12 adds `exam_queue` with one row per finished exam: `exam_id` (primary key referencing `exam`), `type` (`Stress`, `Rest`, or `both`), and `entered_at` (UTC entry time). The migration queues existing exams that already meet the completion requirements.
+
+Flyway V13 keeps `exam_queue.entered_at` stable when the type changes, including on MySQL servers with automatic timestamp defaults.
+
+Flyway V14 keeps job creation timestamps stable and adds recording fingerprints, retry attempt counts, and scheduled retry times.
+
+The scripts use the locally downloaded `.tools/jdk-27*` when present, otherwise your installed JDK. On another machine, install JDK 27 and Maven and set `JAVA_HOME`. You can also run `mvn verify` and `java -jar target/workflow-api-1.0.0-SNAPSHOT.jar` directly. Always start from this project directory or configure absolute paths.
+
+Optional environment variables: `PORT`, `WORK_DIRECTORY`, `STRESS_EXECUTABLE`, `REST_EXECUTABLE`, and `COS_PREFIX`. The matching report CLI must be beside each configured analysis executable. Other limits are in `src/main/resources/application.yml`. Put credentials in your deployment environment, never source control. Use HTTPS for remote access, and run the service with a dedicated Windows account that can access its working directory, analyzer license, and the **Microsoft Print to PDF** printer. The Windows Print Spooler must be running. The COS account needs object upload, download, and delete permissions within the configured prefix. Keep the bucket private; downloads use authorized, ten-minute signed URLs. MySQL stores stable object URLs and keys, not expiring signatures.
+
+## Portable Windows release
+
+Run `./scripts/build-release.ps1` on the build machine (Windows x64 JDK 27, Maven 3.9+, and PowerShell 7). It runs the complete test suite using the `release` Maven profile, builds a separate JAR under `target/release-build` without private `application.properties`, creates a bundled Java runtime, and packages the verified analyzer assets. The copy helper adds signed x86 Visual C++ runtime DLLs beside each analyzer, so the destination does not need a separate VC++ installation. It locates the Visual Studio redistributable CRT directory and signed `SysWOW64/msvcr100.dll` on this build machine; other build machines can supply `-VcRuntimeDirectory` and `-LegacyRuntimeDirectory`. The development JAR and running service are unaffected. The ZIP and SHA-256 sidecar are written to `target/releases`.
+
+On the destination, extract the ZIP, copy `config/environment.example.json` to `config/environment.json` and supply your deployment settings, run `check.cmd`, and launch `start.cmd`. The launch scripts use Windows PowerShell 5.1 and the included Java runtime, so Java, Maven, PowerShell 7, Node.js, Python, the .NET SDK, and Excel do not need separate installation. Environment variables override values in the optional JSON file; keep that configured file private. See the package's `README.txt` for configuration, stopping, data retention, and upgrades.
+
+The current native analyzers still require **Windows .NET Framework 4.8+, Microsoft Print to PDF, a running Print Spooler, and valid analyzer licensing/any required vendor driver**. These are Windows/driver requirements, not application-private libraries, so this architecture is not fully independent of operating-system components. MySQL 8.4+ and Tencent COS must be reachable; MySQL may run on another server. Startup checks identify missing Windows components. No patient data, local secrets, license files, existing logs, generated reports, or debug symbols are copied into the release. Algorithm settings and binary hashes are preserved; analyzer GUI data/report paths are changed to relative defaults in the package only.
+
+Build-machine verification: `./scripts/verify-release.ps1 -ReleaseZip <release.zip>` extracts to a temporary path with spaces and Chinese characters, checks hashes and private-data exclusions, and starts the bundled runtime with a restricted PATH and an isolated H2 database. It needs the test H2 JAR in the local Maven cache (or `-H2Jar`). It makes no production database/COS changes. To verify actual report generation from the extracted runtime, use `./scripts/verify-reports.ps1 -BundleDirectory <extracted-release-directory> -StressBsp <saved-stress-bsp> -RestBsp <saved-rest-bsp>`; it uses temporary saved-recording copies.
+
+## API
+
+| Method and route | Purpose |
+| --- | --- |
+| `POST /api/auth/token` | Admin password login; JSON `{ "username": "...", "password": "..." }` returns an admin `accessToken`, `tokenType`, and `expiresAt` |
+| `POST /api/auth/logout` | Revoke the current admin login token |
+| `GET /api/organizations` | Admin-only list of organizations available for token issuance and exam uploads |
+| `GET /api/organizations/{id}` | Admin-only organization details and exam/token counts |
+| `POST /api/organizations` | Admin-only create; JSON `{ "name": "Clinic name" }` |
+| `PUT /api/organizations/{id}` | Admin-only rename; JSON `{ "name": "New name" }`; ID and assignments remain unchanged |
+| `DELETE /api/organizations/{id}` | Admin-only delete of an organization with no exams or issued tokens; otherwise `409` |
+| `GET /api/tokens` | Admin-only list of issued API tokens, their users, expiry, and revocation state |
+| `POST /api/tokens` | Admin-only issue; JSON `{ "username": "...", "orgId": "<organization UUID>", "expiresAt": "2026-10-09T12:00:00Z" }`, or replace `orgId` with `"organizationName": "New organization"` to create one; expiry defaults to eight hours |
+| `DELETE /api/tokens/{id}` | Admin-only revoke of an issued API token |
+| `GET /api/exams` | Latest 100 exams visible to the caller, including `orgId`, patient name, age, sex, exam time, and whether Rest or Stress jobs are present |
+| `GET /api/exams/recent` | Latest 20 visible exams by exam time (newest first), each with retained recordings and their authorized input/output metadata; recordings and PDFs from other uploading users are excluded |
+| `POST /api/jobs` | Multipart `file` ZIP, optional `type=AUTO`, `STRESS`, or `REST`; creates one exam per distinct XML. Optional `examId` may select an exact-stem PDF-only placeholder or the identical existing job. Admin requests need `orgId` for a new exam; API tokens use their own organization. Returns `202` with job and exam IDs |
+| `GET /api/jobs` | Latest 100 jobs owned by the caller |
+| `GET /api/jobs/{id}` | Status, error if any, and separate `inputs` and `outputs` metadata |
+| `POST /api/jobs/{id}/retry` | Retry an owned failed recording using its saved ZIP; returns `202` with the same job ID; active jobs are unchanged, and completed/discarded jobs return `409` |
+| `GET /api/jobs/{id}/input/download` | Temporary signed COS URL for the job's input XML |
+| `GET /api/jobs/{id}/inputs/{artifactId}/download` | Temporary signed COS URL for a specific input artifact |
+| `GET /api/jobs/{id}/outputs/{artifactId}/download` | Temporary signed COS URL for an output artifact |
+| `POST /api/pdfs` | Multipart `file` PDF, optional `examId` and `orgId` with the same organization rules as ZIP uploads; returns `202` with PDF status and exam ID; type is determined only by matching XML |
+| `GET /api/pdfs` | Latest 100 source PDF uploads owned by the caller in the token's organization |
+| `GET /api/pdfs/{id}` | PDF status, matching XML job ID, and detected analysis type |
+| `GET /api/pdfs/{id}/download` | Temporary signed COS URL for a stored source PDF; returns `409` while awaiting XML or storage |
+
+All routes except admin password login require `Authorization: Bearer <accessToken>`. Admin login tokens can manage API tokens and submit jobs. Issued API tokens can submit, list, and download only their owner's jobs in their assigned organization; they cannot manage tokens. Older API tokens without an organization can read only unassigned historical records and must be reissued before submitting new jobs.
+
+```powershell
+$admin = Invoke-RestMethod -Method Post -Uri http://localhost:8080/api/auth/token `
+  -ContentType 'application/json' -Body (@{username=$env:ADMIN_USERNAME; password=$env:ADMIN_PASSWORD} | ConvertTo-Json)
+$adminHeaders = @{Authorization="Bearer $($admin.accessToken)"}
+$issued = Invoke-RestMethod -Method Post -Uri http://localhost:8080/api/tokens `
+  -Headers $adminHeaders -ContentType 'application/json' -Body (@{username='api-client'; organizationName='Example Organization'} | ConvertTo-Json)
+$headers = @{Authorization="Bearer $($issued.token)"}
+$job = Invoke-RestMethod -Method Post -Uri http://localhost:8080/api/jobs `
+  -Headers $headers -Form @{type='AUTO'; file=(Get-Item './recording.zip')}
+Invoke-RestMethod -Uri "http://localhost:8080/api/jobs/$($job.job.id)" -Headers $headers
+```
+
+The multipart PowerShell example requires PowerShell 7. A ZIP contains **one recording XML** and its associated `.ful` waveform files, if required, optionally in subdirectories. The XML filename must be `patientName-yyyyMMdd-HHmmss-age岁-gender.xml`, for example `郭四姣-20260930-115403-51岁-女.xml`; gender is `男` or `女`, age is 0-130, and date/time must be valid. The ZIP filename itself can be arbitrary. UTF-8 and Chinese Windows ZIP names are supported. Upload raw recordings without prior generated results. Limits: 200 MB compressed, 512 MB expanded, 2,000 entries, 100 pending jobs. Paths, duplicate entries, XML entities, and references outside the ZIP are rejected.
+
+The upload form also accepts **standalone source PDFs**, up to 200 MB. Name them `patientName-yyyyMMdd-HHmmss-age岁-gender.pdf`, for example `郭四姣-20260930-115403-51岁-女.pdf`. The complete filename stem must match an XML within the same organization, including spelling, case, and recording time; extensions are case-insensitive. PDFs do not run through the analyzers and do not replace generated reports. Upload PDFs separately from recording ZIPs.
+
+PDFs may arrive before or after their XML. A PDF first creates or reuses the matching exam and is saved under `WORK_DIRECTORY/pending-pdfs/<pdf-id>/<filename>` with status `WAITING_XML`, shown as **Waiting for XML**. Matching the exam alone does not determine type: the XML must have the **exact same filename stem, including recording time**, within the same organization. Its detected type supplies Rest or Stress. When that XML is accepted, the PDF uploads to private COS under the XML's organization/filename/job folder in `source-pdfs/`, and one `INPUT` row is added to `exam_artifact` with the PDF ID, XML job ID, exam ID, original filename, stable URL/key, and size. The PDF then becomes `STORED`, and its temporary directory is removed. It remains available even if XML analysis or report generation fails.
+
+`uploaded_pdf` and the staging folder survive service restart. Interrupted uploads recover automatically; failed COS uploads or artifact transactions become `RETRY`, keep the local file, and retry after 30 seconds. Attempted objects are queued for deletion in `artifact_cleanup`. Keep the working directory when restarting or upgrading. PDFs without matching XML remain staged until that XML arrives; there is no automatic expiry.
+
+Repeated PDFs are all retained without changing the XML or generated reports. Re-uploading identical XML/FUL data reuses the existing exam/job and source PDF. Changed XML or waveform data with the same filename creates a separate exam; previously stored PDFs stay attached to their original exam. Automatic PDF matching selects the most recently created exam with the exact filename stem. To select an earlier same-stem exam, supply its accessible `examId` or use the PDF upload exam selector. PDF lists and downloads remain restricted to the PDF uploader and organization, including when another user uploaded the matching XML.
+
+```powershell
+$pdf = Invoke-RestMethod -Method Post -Uri http://localhost:8080/api/pdfs `
+  -Headers $headers -Form @{file=(Get-Item './郭四姣-20260930-115403-51岁-女.pdf')}
+Invoke-RestMethod -Uri "http://localhost:8080/api/pdfs/$($pdf.id)" -Headers $headers
+```
+
+## Processing and executable packages
+
+The XML detector follows the legacy `HyperqAnalyzerController.isStress` rules: Schiller `EXERCISE_ECG`, Edan `exerciseTime`, then an `effectiveTime` duration over eight minutes. Detection runs on upload; an explicit type that disagrees is rejected before storage or analysis. Each job has a UUID directory. Every accepted distinct recording is analyzed regardless of recording or upload order. A failed attempt moves from `RUNNING` to `RETRY`, with a 30-second delay before another attempt. There are at most four attempts per cycle: the initial analysis plus **three automatic retries**, including PDF/Excel generation and output storage. Success becomes `SUCCEEDED`; failure on the fourth attempt becomes `FAILED`. New uploads never discard earlier recordings.
+
+The API exposes `attemptCount` and `retryAt`; the workspace displays the attempts and next retry time. A `FAILED` recording has a **Retry analysis** button, or can be retried with `POST /api/jobs/{id}/retry`. Manual retry starts a fresh four-attempt cycle on the same job and clears its previous error and elapsed duration. Retained ZIPs allow retries after restart; a job whose ZIP was removed needs the original package uploaded again. Per-attempt failure details and analyzer/report logs are retained under `WORK_DIRECTORY/<job_id>/attempts` while the job is incomplete. Successful job directories are cleaned up. `docs/analysis-retries.png` shows the retry controls with synthetic data.
+
+Each analysis records elapsed milliseconds in `analysis_job.analysis_duration_ms`, exposed as `analysisDurationMs` in job API responses and displayed as **Analysis + reports** in the workspace. A monotonic timer measures the analyzer call, including native XML analysis, PDF and Excel report generation, and their output checks. Queue waiting, retry delays, ZIP extraction, COS uploads, and cleanup are excluded. Durations accumulate across automatic attempts in the current cycle and reset on manual retry. Failed or timed-out attempts record the elapsed time up to failure. Jobs that never started analysis and historical jobs without measurements have a null duration. Timing is recorded before COS upload and remains available if output storage subsequently fails.
+
+On upload, the service reads patient name, recording date/time, age, and sex from the XML filename, not the XML body. Each distinct XML gets a separate exam, even for the same patient on the same day or for different recording types. An XML can fill an existing PDF-only placeholder with the exact same stem and organization. Supplying `examId` cannot add a second distinct XML to an existing recording exam. New exams have no exact birth date or patient ID unless supplied by earlier historical data.
+
+Re-uploading identical XML and waveform bytes under the same filename by the same user in the same organization returns the existing exam/job: queued/running/retrying/completed jobs are unchanged, and a failed job receives the uploaded ZIP and starts a fresh retry cycle. SHA-256 fingerprints ignore ZIP compression, outer packaging folders, and XML extension case. Different XML or waveform bytes create a distinct exam and job. Historical jobs without a fingerprint cannot be identified from the filename alone. Migration V14 makes `analysis_job.created_at` stable, removing MySQL's implicit `ON UPDATE` behavior so status changes cannot reorder uploads.
+
+The `exam.type` column is `Stress` or `Rest`, determined by that exam's XML, and updates on upload rather than waiting for analysis. PDF-only placeholders and legacy recordings without a known type have a null type until detection. `exam.recording_stem` stores the complete filename stem, `exam.exam_date` stores its date, and `analysis_job.recording_time` and `exam.exam_time` store its timestamp. Source PDFs may attach across users within an organization; XML jobs and artifact downloads retain their original user/organization restrictions. Users see exams they created or contributed to. Every input/output artifact has both its job ID and exam ID. COS stores them under `<COS_PREFIX>/<org_id>/<patientName-date-time-age-gender>/<job_id>/`.
+
+Migrations V15/V16 split existing grouped exams into one exam per XML job, preserving artifact IDs, COS keys/URLs, ownership, and source PDF links. Pending PDFs are partitioned by exact stem. Complete split recordings get individual queue notifications; consumed notifications for unchanged single-XML exams stay consumed. A unique constraint prevents two jobs sharing an exam. Historical `DISCARDED` jobs remain available in job history and never enter the finished queue; files removed by the previous discard logic cannot be recovered by this migration. Upload their original ZIPs again if analysis is needed.
+
+An exam enters `exam_queue` only after its single XML job succeeds and its nonempty input XML, BSP, generated PDF, Excel report, and **original source PDF** are stored in COS and recorded in `exam_artifact`. Each source PDF must be `STORED` and linked to its exact-stem XML job; a generated PDF does not satisfy this requirement. Pending PDFs attached to that exam block completion. PDFs and XMLs attached to other exams do not block it. `exam.completed_at` records completion and is exposed as `completedAt` in exam responses.
+
+Queue updates occur in the same transaction as final artifact registration, whether generated files or the source PDF finish last. Rest and Stress exams have independent notifications and never become `both`. An additional PDF clears that exam's completion/queue entry until its storage finishes, then inserts a new notification. Identical XML reuploads do not create new notifications for already completed exams. There is no automatic consumer or periodic re-enqueue: deleting a queue row consumes that notification, and ordinary polling/restarts do not recreate it. Consumers can read `SELECT exam_id, type, entered_at FROM exam_queue ORDER BY entered_at, exam_id` and delete handled rows; deleting an exam also removes its queue row.
+
+The workspace's **Recent exams** section shows at most 20 exams, sorted by exam time descending, with creation time and ID resolving ties. Each exam appears once with patient details, organization, exam time, type, and completion state. Its single recording shows processing status, analysis/report duration, and XML, source PDF, and generated-result downloads. PDF-only exams appear while waiting for matching XML. Historical discarded recordings remain in API job history and are omitted from exam cards. The list refreshes every five seconds and loads recording/artifact metadata in batches, independent of the 100-job history limit.
+
+The admin workspace includes **Organizations** with create, list, rename, and delete controls. Names are trimmed, unique, and 1-150 characters. Renaming refreshes upload/token selectors without changing assignments. Organizations referenced by any exam or issued API token (including expired/revoked tokens) cannot be deleted. `docs/single-exams-organizations.png` shows the updated English interface with synthetic data; `docs/single-exams-organizations-zh.png` shows Chinese.
+
+- Stress: `executables/stress/bin/HyperQAnalysisCli.exe -force -lang cn <recording.xml>`.
+- Rest: `executables/rest/bin/HyperQAnalysisRestCli.exe -force -lang cn <recording.xml> [waveform.ful]`.
+- Stress reports: `executables/stress/bin/HyperQReportCli.exe -force -lang cn -out <recording-folder> <recording_bsp>`.
+- Rest reports: `executables/rest/bin/HyperQReportRestCli.exe -force -lang cn -out <recording-folder> <recording_bsp>`.
+
+The analysis CLIs run the existing engines and support Edan XML directly; the old intermediate Rest conversion executable is not needed. Their standard outputs are `_bsp` for Stress and `_bsp` plus `_vis.xml` for Rest. After analysis, the service invokes the matching report CLI, which reads the saved result without rewriting it and produces `<recording>-S.pdf`/`.xlsx` for Stress or `<recording>-R.pdf`/`.xlsx` for Rest. A job succeeds only when its BSP, PDF, and Excel report all exist and are non-empty. Report errors fail the job and are captured in its local `report.log`.
+
+After all generated files are ready, the worker uploads the BSP, PDF, Excel report, and Rest visualization XML to private COS in the input recording's organization/filename/job folder. Once every upload succeeds, one database transaction inserts an `OUTPUT` row per file in `exam_artifact` and marks the job `SUCCEEDED`. Each row records `job_id`, `exam_id`, `file_name`, `object_key`, the stable `object_url`, and `size_bytes`. Authorized downloads generate temporary signed URLs from the stored key. If an upload or database insert fails, output rows are rolled back and the worker removes the attempted output objects; the previously stored input XML remains available.
+
+Report generation uses an off-screen WinForms window and the GUI's print plugin. The PDF contains the GUI summary followed by the Excel report pages, printed together through Microsoft Print to PDF. Keep the Stress recording XML beside its BSP so the report CLI identifies the correct device. Rest rejects a stored “QRS too wide” result when current settings require reanalysis; rerun the analysis under the intended settings rather than automatically retrying. A saved Rest result without heart-rate data leaves that report cell blank rather than printing zero. Report demographics come from the saved analyzer patient data; the application's exam metadata comes from the recording filename.
+
+Complete runnable bundles, including analysis and report CLIs, GUI executables, DLLs, templates, resources, and sibling configuration directories, are copied from `E:\git\StressILSpy` and `E:\git\RestILSpy`. `executables/manifest.json` records all 176 files, source paths, sizes, and SHA-256 hashes. The copy selects the newest built x86 CLI bundle per product (currently both Debug), requires the matching reporting dependencies, and excludes logs and generated patient reports. Build each original full solution with MSBuild and `Platform=x86` so its print plugin is built too. To refresh:
+
+```powershell
+./scripts/copy-analyzers.ps1
+```
+
+Use `./scripts/copy-analyzers.ps1 -RefreshManifest` to verify existing bundles and remove runtime log entries from an older manifest without copying binaries. Git preserves executable-bundle bytes so checksums remain valid after checkout.
+
+Executables remain beside the Java JAR, outside it. Deploy this directory's `executables/` and configuration with the JAR. Each job uses a separate native engine directory for analysis and reporting; processing is serialized. Each process has a ten-minute timeout, child processes are terminated on timeout, and diagnostic output is capped at 1 MB per process log. Successful job directories are removed after uploads and the database transaction complete. Failed directories remain under `data/<job-id>/` for diagnosis; define a retention policy for these recording files. Partial uploads are deleted on failure where COS is reachable.
+
+Run **one service instance per database and working directory**. A local file lock prevents duplicate workers sharing a directory. Queued/retrying jobs survive restart; interrupted running jobs use the remaining automatic retry budget, becoming `FAILED` if all four attempts were used. Every native analysis attempt follows the existing license checks. Crashes during cloud upload can leave unreferenced objects; periodically reconcile the COS prefix with `exam_artifact` before deleting anything.
+
+## Verification
+
+`./scripts/maven.ps1 verify` builds the application and runs tests covering package validation, authentication/authorization, token management, organization CRUD, single-recording exam migration, duplicate reuse, job processing/retries, rollback, process timeouts, native waveform paths, report invocation, incomplete reports, PDF staging/matching/retries, finished queues, and real HTTP startup. Tests use H2 in MySQL mode and controlled analyzer/COS substitutes. `node --check src/main/resources/static/app.js` checks the dependency-free UI script. `docs/workspace.png` shows the original workspace; `docs/pdf-uploads.png` shows the earlier PDF upload interface with synthetic data.
+
+To verify the installed bundles with saved results, pass a Stress BSP and a Rest BSP (keep the original same-stem XML beside the Stress BSP):
+
+```powershell
+./scripts/verify-reports.ps1 -StressBsp 'D:\recordings\stress-recording_bsp' -RestBsp 'D:\recordings\rest-recording_bsp'
+```
+
+This checks bundle hashes, the PDF printer, both report CLIs, real PDF/Excel generation, unchanged BSP hashes, and skipping existing reports. It uses temporary copies under ignored `target/report-verification/`, preserves the original inputs, and does not run fresh recording analysis. Both products generated reports successfully on this computer using saved results from `D:\testData`.
+
+A real clinical ZIP, configured analyzer license, MySQL credentials, and COS credentials are still required for a live end-to-end acceptance run. No external database or COS bucket is modified by the automated tests.

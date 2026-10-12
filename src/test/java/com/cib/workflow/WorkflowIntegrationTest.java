@@ -1,0 +1,1587 @@
+package com.cib.workflow;
+
+import com.cib.workflow.jobs.*;
+import com.cib.workflow.storage.ObjectStore;
+import com.jayway.jsonpath.JsonPath;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import static org.assertj.core.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+@Import(WorkflowIntegrationTest.Fakes.class)
+class WorkflowIntegrationTest {
+    private static final String ORG_ID = "00000000-0000-0000-0000-000000000001";
+    private static final String OTHER_ORG_ID = "00000000-0000-0000-0000-000000000002";
+    private static final String RECORDING_XML = "郭四姣-20260930-115403-51岁-女.xml";
+    private static final String RECORDING_PDF = "郭四姣-20260930-115403-51岁-女.pdf";
+    @Autowired MockMvc http;
+    @Autowired JdbcTemplate db;
+    @Autowired JobRepository jobs;
+    @Autowired JobWorker worker;
+    @Autowired ArtifactCleanup cleanup;
+    @Autowired PdfService pdfs;
+    @Autowired PdfRepository pdfRepository;
+    @Autowired TestAnalyzer analyzer;
+    @Autowired TestStorage storage;
+    @Autowired AppProperties properties;
+    @Autowired com.cib.workflow.auth.AuthService auth;
+    @TempDir Path temp;
+
+    @BeforeEach void clear() {
+        // Each test starts with an independent login budget, just like its database fixtures.
+        ((java.util.Deque<?>) org.springframework.test.util.ReflectionTestUtils.getField(auth, "attempts")).clear();
+        db.update("DELETE FROM exam_queue");
+        db.update("DELETE FROM artifact_cleanup");
+        db.update("DELETE FROM exam_artifact");
+        db.update("DELETE FROM uploaded_pdf");
+        db.update("DELETE FROM analysis_job");
+        db.update("DELETE FROM exam");
+        db.update("DELETE FROM api_token");
+        db.update("DELETE FROM organization");
+        db.update("INSERT INTO organization(id,name) VALUES (?,?)", ORG_ID, "Test Organization");
+        db.update("DELETE FROM app_user WHERE username <> 'tester'");
+        db.update("UPDATE app_user SET password = 'test-password-12345' WHERE username = 'tester'");
+        analyzer.type = null;
+        analyzer.fail = false;
+        analyzer.reportFailure = false;
+        analyzer.emptyReport = false;
+        analyzer.delegate = null;
+        storage.files.clear();
+        storage.failAfter = Integer.MAX_VALUE;
+        storage.invalidOutputUrlAfter = Integer.MAX_VALUE;
+        storage.failDelete = false;
+        storage.afterUpload = null;
+    }
+    private String login() throws Exception {
+        String body = http.perform(post("/api/auth/token").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"username\":\"tester\",\"password\":\"test-password-12345\"}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        return JsonPath.read(body, "$.accessToken");
+    }
+    private String issue(String username) throws Exception {
+        return issue(username, ORG_ID);
+    }
+    private String issue(String username, String orgId) throws Exception {
+        String body = http.perform(post("/api/tokens").contentType(MediaType.APPLICATION_JSON)
+                .header("Authorization", "Bearer " + login()).content("{\"username\":\"" + username + "\",\"orgId\":\"" + orgId + "\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        return JsonPath.read(body, "$.token");
+    }
+    @Test void requiresAuthenticationAndRejectsWrongPassword() throws Exception {
+        http.perform(get("/api/jobs")).andExpect(status().isUnauthorized());
+        http.perform(get("/api/exams/recent")).andExpect(status().isUnauthorized());
+        http.perform(post("/api/jobs").contentType(MediaType.MULTIPART_FORM_DATA)).andExpect(status().isUnauthorized());
+        http.perform(post("/api/auth/token").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"username\":\"tester\",\"password\":\"incorrect\"}"))
+                .andExpect(status().isUnauthorized());
+        db.update("INSERT INTO app_user(username,password) VALUES (?,?)", "other", "another-password");
+        http.perform(post("/api/auth/token").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"username\":\"other\",\"password\":\"another-password\"}"))
+                .andExpect(status().isUnauthorized());
+    }
+    @Test void onlyAdminIssuesAndRevokesPlainTextTokens() throws Exception {
+        String admin = login();
+        String expiresAt = Instant.now().plusSeconds(3600).toString();
+        String body = http.perform(post("/api/tokens").contentType(MediaType.APPLICATION_JSON)
+                .header("Authorization", "Bearer " + admin)
+                .content("{\"username\":\"client\",\"orgId\":\"" + ORG_ID + "\",\"expiresAt\":\"" + expiresAt + "\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String token = JsonPath.read(body, "$.token");
+        String id = JsonPath.read(body, "$.id");
+        assertThat(db.queryForObject("SELECT token_value FROM api_token WHERE id = ?", String.class, id)).isEqualTo(token);
+        assertThat(db.queryForObject("SELECT username FROM api_token WHERE id = ?", String.class, id)).isEqualTo("client");
+        assertThat(db.queryForObject("SELECT org_id FROM api_token WHERE id = ?", String.class, id)).isEqualTo(ORG_ID);
+        assertThat(JsonPath.read(body, "$.organizationName").toString()).isEqualTo("Test Organization");
+        assertThat(db.queryForObject("SELECT password FROM app_user WHERE username = 'client'", String.class)).isNull();
+        http.perform(get("/api/jobs").header("Authorization", "Bearer " + token)).andExpect(status().isOk());
+        http.perform(get("/api/tokens").header("Authorization", "Bearer " + token)).andExpect(status().isForbidden());
+        http.perform(get("/api/organizations").header("Authorization", "Bearer " + token)).andExpect(status().isForbidden());
+        http.perform(post("/api/tokens").header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"username\":\"other\"}"))
+                .andExpect(status().isForbidden());
+        http.perform(delete("/api/tokens/" + id).header("Authorization", "Bearer " + token))
+                .andExpect(status().isForbidden());
+        http.perform(delete("/api/tokens/" + id).header("Authorization", "Bearer " + admin))
+                .andExpect(status().isNoContent());
+        assertThat(db.queryForObject("SELECT revoked_at FROM api_token WHERE id = ?", java.sql.Timestamp.class, id)).isNotNull();
+        http.perform(get("/api/jobs").header("Authorization", "Bearer " + token)).andExpect(status().isUnauthorized());
+        http.perform(post("/api/jobs").contentType(MediaType.MULTIPART_FORM_DATA)
+                .header("Authorization", "Bearer " + token)).andExpect(status().isUnauthorized());
+        http.perform(post("/api/auth/logout").header("Authorization", "Bearer " + admin)).andExpect(status().isOk());
+        http.perform(get("/api/tokens").header("Authorization", "Bearer " + admin)).andExpect(status().isUnauthorized());
+    }
+    @Test void requiresOrganizationAndCanCreateOneWithToken() throws Exception {
+        String admin = login();
+        http.perform(get("/api/organizations")).andExpect(status().isUnauthorized());
+        http.perform(get("/api/organizations").header("Authorization", "Bearer " + admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].name").value("Test Organization"));
+        http.perform(post("/api/tokens").header("Authorization", "Bearer " + admin)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"username\":\"client\"}"))
+                .andExpect(status().isBadRequest());
+        http.perform(post("/api/tokens").header("Authorization", "Bearer " + admin)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"username\":\"client\",\"orgId\":\"missing\"}"))
+                .andExpect(status().isBadRequest());
+        http.perform(post("/api/tokens").header("Authorization", "Bearer " + admin)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"username\":\"client\",\"orgId\":\"" + ORG_ID + "\",\"organizationName\":\"New Org\"}"))
+                .andExpect(status().isBadRequest());
+        String body = http.perform(post("/api/tokens").header("Authorization", "Bearer " + admin)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"username\":\"client\",\"organizationName\":\"New Org\"}"))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.organizationName").value("New Org"))
+                .andReturn().getResponse().getContentAsString();
+        String createdOrgId = JsonPath.read(body, "$.orgId");
+        assertThat(db.queryForObject("SELECT org_id FROM api_token WHERE id = ?", String.class,
+                (String) JsonPath.read(body, "$.id"))).isEqualTo(createdOrgId);
+        http.perform(get("/api/organizations").header("Authorization", "Bearer " + admin))
+                .andExpect(jsonPath("$[1].name").value("Test Organization"))
+                .andExpect(jsonPath("$[0].name").value("New Org"));
+        http.perform(get("/api/tokens").header("Authorization", "Bearer " + admin))
+                .andExpect(jsonPath("$[0].orgId").value(createdOrgId));
+        http.perform(post("/api/tokens").header("Authorization", "Bearer " + admin)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"username\":\"client\",\"organizationName\":\"New Org\"}"))
+                .andExpect(status().isConflict());
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM api_token WHERE kind = 'API'", Integer.class)).isEqualTo(1);
+    }
+    @Test void organizationsSupportCreateReadRenameAndDeleteWithoutChangingIds() throws Exception {
+        String admin = login();
+        String created = http.perform(post("/api/organizations").header("Authorization", "Bearer " + admin)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"  New Clinic  \"}"))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.name").value("New Clinic"))
+                .andExpect(jsonPath("$.examCount").value(0)).andExpect(jsonPath("$.tokenCount").value(0))
+                .andReturn().getResponse().getContentAsString();
+        String id = JsonPath.read(created, "$.id");
+        http.perform(get("/api/organizations/" + id).header("Authorization", "Bearer " + admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.name").value("New Clinic"));
+        http.perform(put("/api/organizations/" + id).header("Authorization", "Bearer " + admin)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Renamed Clinic\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(id))
+                .andExpect(jsonPath("$.name").value("Renamed Clinic"));
+        http.perform(delete("/api/organizations/" + id).header("Authorization", "Bearer " + admin))
+                .andExpect(status().isNoContent());
+        http.perform(get("/api/organizations/" + id).header("Authorization", "Bearer " + admin))
+                .andExpect(status().isNotFound());
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM organization", Integer.class)).isEqualTo(1);
+    }
+
+    @Test void organizationCrudIsAdminOnlyForEveryRoute() throws Exception {
+        String token = issue("client");
+        for (String credential : List.of("", token)) {
+            var requests = List.of(get("/api/organizations"), get("/api/organizations/" + ORG_ID),
+                    post("/api/organizations").contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Clinic\"}"),
+                    put("/api/organizations/" + ORG_ID).contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Clinic\"}"),
+                    delete("/api/organizations/" + ORG_ID));
+            for (var request : requests) {
+                if (!credential.isEmpty()) request.header("Authorization", "Bearer " + credential);
+                http.perform(request).andExpect(credential.isEmpty() ? status().isUnauthorized() : status().isForbidden());
+            }
+        }
+        assertThat(db.queryForObject("SELECT name FROM organization WHERE id = ?", String.class, ORG_ID)).isEqualTo("Test Organization");
+    }
+
+    @Test void organizationNamesAreValidatedAndDuplicatesOrMissingIdsAreRejected() throws Exception {
+        String admin = login();
+        for (String invalid : List.of("", "   ", "x".repeat(151))) {
+            for (var request : List.of(post("/api/organizations"), put("/api/organizations/" + ORG_ID))) {
+                http.perform(request.header("Authorization", "Bearer " + admin).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"" + invalid + "\"}"))
+                        .andExpect(status().isBadRequest());
+            }
+        }
+        http.perform(post("/api/organizations").header("Authorization", "Bearer " + admin)
+                .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest());
+        http.perform(post("/api/organizations").header("Authorization", "Bearer " + admin)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Test Organization\"}"))
+                .andExpect(status().isConflict());
+        db.update("INSERT INTO organization(id,name) VALUES (?,?)", OTHER_ORG_ID, "Other Clinic");
+        http.perform(put("/api/organizations/" + OTHER_ORG_ID).header("Authorization", "Bearer " + admin)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Test Organization\"}"))
+                .andExpect(status().isConflict());
+        http.perform(put("/api/organizations/missing").header("Authorization", "Bearer " + admin)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Clinic\"}"))
+                .andExpect(status().isNotFound());
+        http.perform(delete("/api/organizations/missing").header("Authorization", "Bearer " + admin))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test void organizationRenamePreservesAssignmentsAndDeleteProtectsExamsAndRevokedTokens() throws Exception {
+        String token = issue("client");
+        String job = submit(token, AnalysisType.REST, "AUTO");
+        String exam = jobs.find(job, "client", ORG_ID, false).orElseThrow().examId();
+        String admin = login();
+        http.perform(put("/api/organizations/" + ORG_ID).header("Authorization", "Bearer " + admin)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Renamed Clinic\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.examCount").value(1))
+                .andExpect(jsonPath("$.tokenCount").value(1));
+        http.perform(get("/api/tokens").header("Authorization", "Bearer " + admin))
+                .andExpect(jsonPath("$[0].organizationName").value("Renamed Clinic"));
+        assertThat(db.queryForObject("SELECT org_id FROM exam WHERE id = ?", String.class, exam)).isEqualTo(ORG_ID);
+        http.perform(delete("/api/organizations/" + ORG_ID).header("Authorization", "Bearer " + admin))
+                .andExpect(status().isConflict());
+        db.update("UPDATE api_token SET revoked_at = CURRENT_TIMESTAMP WHERE token_value = ?", token);
+        http.perform(delete("/api/organizations/" + ORG_ID).header("Authorization", "Bearer " + admin))
+                .andExpect(status().isConflict());
+        db.update("DELETE FROM api_token WHERE org_id = ?", ORG_ID);
+        http.perform(delete("/api/organizations/" + ORG_ID).header("Authorization", "Bearer " + admin))
+                .andExpect(status().isConflict());
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM exam_artifact WHERE job_id = ?", Integer.class, job)).isEqualTo(1);
+        db.update("INSERT INTO organization(id,name) VALUES (?,?)", OTHER_ORG_ID, "Other Clinic");
+        String unusedToken = issue("client", OTHER_ORG_ID);
+        db.update("UPDATE api_token SET revoked_at = CURRENT_TIMESTAMP WHERE token_value = ?", unusedToken);
+        http.perform(delete("/api/organizations/" + OTHER_ORG_ID).header("Authorization", "Bearer " + admin))
+                .andExpect(status().isConflict());
+    }
+
+    @Test void expiredTokensAndPastExpiryAreRejected() throws Exception {
+        String admin = login();
+        http.perform(post("/api/tokens").header("Authorization", "Bearer " + admin)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"username\":\"client\",\"orgId\":\"" + ORG_ID + "\",\"expiresAt\":\"2000-01-01T00:00:00Z\"}"))
+                .andExpect(status().isBadRequest());
+        String token = issue("client");
+        db.update("UPDATE api_token SET expires_at = TIMESTAMP '2000-01-01 00:00:00' WHERE token_value = ?", token);
+        http.perform(get("/api/jobs").header("Authorization", "Bearer " + token)).andExpect(status().isUnauthorized());
+    }
+    @Test void legacyAdminPasswordBecomesPlainTextAfterLogin() throws Exception {
+        db.update("UPDATE app_user SET password = ? WHERE username = 'tester'",
+                new BCryptPasswordEncoder().encode("test-password-12345"));
+        login();
+        assertThat(db.queryForObject("SELECT password FROM app_user WHERE username = 'tester'", String.class))
+                .isEqualTo("test-password-12345");
+    }
+    @ParameterizedTest
+    @EnumSource(value = AnalysisType.class, names = {"STRESS", "REST"})
+    void processesRecordingAndPersistsCosUrls(AnalysisType type) throws Exception {
+        String token = issue("tester");
+        String id = submit(token, type, "AUTO");
+        String queued = http.perform(get("/api/jobs/" + id).header("Authorization", "Bearer " + token))
+                .andExpect(jsonPath("$.job.status").value("QUEUED"))
+                .andExpect(jsonPath("$.job.analysisDurationMs").doesNotExist())
+                .andExpect(jsonPath("$.inputs.length()").value(1))
+                .andExpect(jsonPath("$.outputs.length()").value(0))
+                .andReturn().getResponse().getContentAsString();
+        String inputId = JsonPath.read(queued, "$.inputs[0].id");
+        String inputKey = jobs.artifacts(id).stream().filter(a -> a.kind().equals("INPUT"))
+                .findFirst().orElseThrow().objectKey();
+        assertThat(inputKey).contains("/" + ORG_ID + "/郭四姣-20260930-115403-51岁-女/" + id + "/")
+                .endsWith(RECORDING_XML);
+        assertThat(new String(storage.files.get(inputKey), StandardCharsets.UTF_8)).contains("<");
+        http.perform(get("/api/jobs/" + id + "/inputs/" + inputId + "/download")
+                .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.url").exists());
+        http.perform(get("/api/jobs/" + id + "/input/download")
+                .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.url").exists());
+        http.perform(get("/api/jobs/" + id + "/outputs/" + inputId + "/download")
+                .header("Authorization", "Bearer " + token)).andExpect(status().isNotFound());
+        worker.process(jobs.claimNext().orElseThrow());
+        assertThat(analyzer.type).isEqualTo(type);
+        int outputCount = type == AnalysisType.REST ? 4 : 3;
+        assertThat(storage.files).hasSize(outputCount + 1);
+        assertThat(storage.files.keySet()).allMatch(key -> key.startsWith(
+                inputKey.substring(0, inputKey.lastIndexOf('/') + 1)));
+        String body = http.perform(get("/api/jobs/" + id).header("Authorization", "Bearer " + token))
+                .andExpect(jsonPath("$.job.status").value("SUCCEEDED"))
+                .andExpect(jsonPath("$.job.analysisDurationMs").isNumber())
+                .andExpect(jsonPath("$.inputs.length()").value(1))
+                .andExpect(jsonPath("$.outputs.length()").value(outputCount)).andReturn().getResponse().getContentAsString();
+        String artifactId = JsonPath.read(body, "$.outputs[0].id");
+        assertThat(db.queryForList("SELECT object_url FROM exam_artifact", String.class))
+                .allMatch(url -> url.startsWith("https://test.cos.example/"));
+        assertThat(db.queryForList("SELECT kind FROM exam_artifact", String.class))
+                .containsOnly("INPUT", "OUTPUT").hasSize(outputCount + 1);
+        assertOutputArtifacts(id, type);
+        http.perform(get("/api/jobs/" + id + "/outputs/" + artifactId + "/download").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.url").exists());
+        assertThat(Path.of("target/test-jobs", id)).doesNotExist();
+    }
+    @Test void xmlFilenameDefinesAnIndividualExamAndItsArtifacts() throws Exception {
+        String token = issue("tester");
+        String rest = submitXml(token, recording(AnalysisType.REST), null, "Alex Chen-20261008-091530-46岁-女.xml");
+        String restExam = jobs.find(rest, "tester", ORG_ID, false).orElseThrow().examId();
+        worker.process(jobs.claimNext().orElseThrow());
+        String stress = submitXml(token, recording(AnalysisType.STRESS), null, "Alex Chen-20261008-103000-46岁-女.xml");
+        String stressExam = jobs.find(stress, "tester", ORG_ID, false).orElseThrow().examId();
+        worker.process(jobs.claimNext().orElseThrow());
+        assertThat(stressExam).isNotEqualTo(restExam);
+        assertThat(jobs.artifacts(rest)).hasSize(5).allMatch(a -> a.examId().equals(restExam));
+        assertThat(jobs.artifacts(stress)).hasSize(4).allMatch(a -> a.examId().equals(stressExam));
+        http.perform(get("/api/exams").header("Authorization", "Bearer " + token))
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].patientName").value("Alex Chen"))
+                .andExpect(jsonPath("$[0].ageYears").value(46))
+                .andExpect(jsonPath("$[0].sex").value("F"))
+                .andExpect(jsonPath("$[0].type").value("Stress"));
+    }
+    @ParameterizedTest
+    @EnumSource(value = AnalysisType.class, names = {"STRESS", "REST"})
+    void eachTypeCreatesItsOwnExamRegardlessOfRecordingAndUploadOrder(AnalysisType firstType) throws Exception {
+        String token = issue("tester");
+        String first = submitXml(token, recording(firstType), null, "Exact Name-20261008-153000-46岁-女.xml");
+        AnalysisType secondType = firstType == AnalysisType.REST ? AnalysisType.STRESS : AnalysisType.REST;
+        String second = submitXml(token, recording(secondType), null, "Exact Name-20261008-080000-46岁-女.XML");
+        String firstExam = jobs.find(first, "tester", ORG_ID, false).orElseThrow().examId();
+        String secondExam = jobs.find(second, "tester", ORG_ID, false).orElseThrow().examId();
+        assertThat(secondExam).isNotEqualTo(firstExam);
+        worker.process(jobs.claimNext().orElseThrow());
+        worker.process(jobs.claimNext().orElseThrow());
+        assertThat(db.queryForList("SELECT type FROM exam", String.class)).containsExactlyInAnyOrder("Rest", "Stress");
+        assertThat(db.queryForList("SELECT status FROM analysis_job", String.class)).containsOnly("SUCCEEDED");
+        assertThat(jobs.artifacts(first)).allMatch(a -> a.examId().equals(firstExam));
+        assertThat(jobs.artifacts(second)).allMatch(a -> a.examId().equals(secondExam));
+    }
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "郭四娇-20260930-115403-51岁-女.xml",
+            "郭四姣-20261001-115403-51岁-女.xml",
+            "郭四姣-20260930-115403-52岁-女.xml",
+            "郭四姣-20260930-115403-51岁-男.xml"
+    })
+    void differingFilenameFieldsDoNotGroupAndCannotBeForcedIntoAnExam(String xmlName) throws Exception {
+        String token = issue("tester");
+        String first = submitXml(token, recording(AnalysisType.REST), null);
+        String examId = jobs.find(first, "tester", ORG_ID, false).orElseThrow().examId();
+        assertThat(submitXmlStatus(token, recording(AnalysisType.STRESS), examId, null, xmlName)).isEqualTo(400);
+        String second = submitXml(token, recording(AnalysisType.STRESS), null, xmlName);
+        assertThat(jobs.find(second, "tester", ORG_ID, false).orElseThrow().examId()).isNotEqualTo(examId);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM exam", Integer.class)).isEqualTo(2);
+        assertThat(storage.files).hasSize(2);
+    }
+    @Test void matchingIsCaseSensitive() throws Exception {
+        String token = issue("tester");
+        String first = submitXml(token, "<r/>", null, "Alex-20261008-080000-46岁-女.xml");
+        String second = submitXml(token, "<r/>", null, "alex-20261008-090000-46岁-女.xml");
+        assertThat(jobs.find(first, "tester", ORG_ID, false).orElseThrow().examId())
+                .isNotEqualTo(jobs.find(second, "tester", ORG_ID, false).orElseThrow().examId());
+    }
+    @Test void differentUploadersKeepSeparateXmlExamsAndPrivateDownloads() throws Exception {
+        String firstToken = issue("tester");
+        String secondToken = issue("other");
+        String rest = submitXml(firstToken, recording(AnalysisType.REST), null);
+        String stress = submitXml(secondToken, recording(AnalysisType.STRESS), null);
+        assertThat(jobs.find(rest, "tester", ORG_ID, false).orElseThrow().examId())
+                .isNotEqualTo(jobs.find(stress, "other", ORG_ID, false).orElseThrow().examId());
+        http.perform(get("/api/exams/recent").header("Authorization", "Bearer " + secondToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].exam.type").value("Stress"))
+                .andExpect(jsonPath("$[0].recordings.length()").value(1));
+        http.perform(get("/api/jobs/" + rest + "/input/download").header("Authorization", "Bearer " + secondToken))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test void recentExamsLimitsToTwentyByExamTimeAndKeepsOwnerAndOrganizationScope() throws Exception {
+        String token = issue("tester");
+        issue("other");
+        db.update("INSERT INTO organization(id,name) VALUES (?,?)", OTHER_ORG_ID, "Second Organization");
+        List<String> ids = new ArrayList<>();
+        for (int index = 0; index < 25; index++) {
+            String id = java.util.UUID.randomUUID().toString();
+            ids.add(id);
+            var examTime = java.time.LocalDateTime.of(2026, 10, 1, 8, 0).plusDays(index);
+            // Reverse creation order to ensure the list uses exam time rather than upload order.
+            db.update("INSERT INTO exam(id,username,org_id,patient_name,sex,age_years,exam_time,exam_date,created_at) "
+                            + "VALUES (?,'tester',?,'Demo Patient','F',46,?,?,?)", id, ORG_ID,
+                    java.sql.Timestamp.valueOf(examTime), java.sql.Date.valueOf(examTime.toLocalDate()),
+                    java.sql.Timestamp.from(Instant.parse("2026-10-01T00:00:00Z").minusSeconds(index)));
+        }
+        for (String username : List.of("tester", "other")) {
+            String org = username.equals("tester") ? OTHER_ORG_ID : ORG_ID;
+            db.update("INSERT INTO exam(id,username,org_id,patient_name,exam_time,created_at) "
+                    + "VALUES (?,?,?,'Hidden Patient','2027-01-01 08:00:00',CURRENT_TIMESTAMP)",
+                    java.util.UUID.randomUUID().toString(), username, org);
+        }
+        String result = http.perform(get("/api/exams/recent").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(20))
+                .andExpect(jsonPath("$[0].exam.id").value(ids.getLast()))
+                .andExpect(jsonPath("$[19].exam.id").value(ids.get(5)))
+                .andExpect(jsonPath("$[0].recordings.length()").value(0))
+                .andReturn().getResponse().getContentAsString();
+        List<String> returned = JsonPath.read(result, "$[*].exam.id");
+        assertThat(returned).containsExactlyElementsOf(ids.subList(5, 25).reversed());
+    }
+
+    @Test void recentExamsListsIndividualRecordingsAndCompletionState() throws Exception {
+        String token = issue("tester");
+        String rest = submitXml(token, recording(AnalysisType.REST), null);
+        String restExam = jobs.find(rest, "tester", ORG_ID, false).orElseThrow().examId();
+        worker.process(jobs.claimNext().orElseThrow());
+        http.perform(get("/api/exams/recent").header("Authorization", "Bearer " + token))
+                .andExpect(jsonPath("$[0].exam.completedAt").isEmpty());
+        submitPdf(token, RECORDING_PDF, null);
+        String stress = submitXml(token, recording(AnalysisType.STRESS), null, RECORDING_XML.replace("115403", "125403"));
+        http.perform(get("/api/exams/recent").header("Authorization", "Bearer " + token))
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].recordings.length()").value(1))
+                .andExpect(jsonPath("$[0].recordings[0].job.id").value(stress))
+                .andExpect(jsonPath("$[1].exam.id").value(restExam))
+                .andExpect(jsonPath("$[1].exam.completedAt").isNotEmpty())
+                .andExpect(jsonPath("$[1].recordings[0].outputs.length()").value(4));
+    }
+    @ParameterizedTest
+    @EnumSource(value = AnalysisType.class, names = {"STRESS", "REST"})
+    void laterSameTypeRecordingPreservesEveryEarlierExamAndArtifact(AnalysisType type) throws Exception {
+        String token = issue("tester");
+        String early = submitXml(token, recording(type), null, "Exact Name-20261008-080000-46岁-女.xml");
+        worker.process(jobs.claimNext().orElseThrow());
+        var earlierArtifacts = jobs.artifacts(early);
+        String late = submitXml(token, recording(type), null, "Exact Name-20261008-100000-46岁-女.xml");
+        assertThat(jobs.artifacts(early)).containsExactlyElementsOf(earlierArtifacts);
+        assertThat(jobs.find(early, "tester", ORG_ID, false).orElseThrow().status()).isEqualTo("SUCCEEDED");
+        for (var artifact : earlierArtifacts) assertThat(storage.files).containsKey(artifact.objectKey());
+        worker.process(jobs.claimNext().orElseThrow());
+        assertThat(jobs.find(late, "tester", ORG_ID, false).orElseThrow().examId())
+                .isNotEqualTo(jobs.find(early, "tester", ORG_ID, false).orElseThrow().examId());
+        assertThat(storage.files).hasSize(earlierArtifacts.size() * 2);
+    }
+    @ParameterizedTest
+    @EnumSource(value = AnalysisType.class, names = {"STRESS", "REST"})
+    void olderRecordingUploadedLastIsStillAnalyzed(AnalysisType type) throws Exception {
+        String token = issue("tester");
+        String late = submitXml(token, recording(type), null, "Exact Name-20261008-100000-46岁-女.xml");
+        String early = submitXml(token, recording(type), null, "Exact Name-20261008-080000-46岁-女.xml");
+        assertThat(jobs.find(early, "tester", ORG_ID, false).orElseThrow().status()).isEqualTo("QUEUED");
+        worker.process(jobs.claimNext().orElseThrow());
+        worker.process(jobs.claimNext().orElseThrow());
+        assertThat(jobs.find(late, "tester", ORG_ID, false).orElseThrow().status()).isEqualTo("SUCCEEDED");
+        assertThat(jobs.find(early, "tester", ORG_ID, false).orElseThrow().status()).isEqualTo("SUCCEEDED");
+        assertThat(jobs.claimNext()).isEmpty();
+    }
+    @Test void uploadDuringNativeAnalysisDoesNotInterruptEarlierExam() throws Exception {
+        String token = issue("tester");
+        String early = submitXml(token, recording(AnalysisType.REST), null);
+        var later = new ArrayList<String>();
+        analyzer.delegate = (type, xml, directory) -> {
+            later.add(submitXml(token, recording(type), null, RECORDING_XML.replace("115403", "125403")));
+            return List.of(Files.writeString(xml.resolveSibling("result_bsp"), "result"),
+                    Files.writeString(xml.resolveSibling("result.pdf"), "pdf"), Files.writeString(xml.resolveSibling("result.xlsx"), "excel"));
+        };
+        worker.process(jobs.claimNext().orElseThrow());
+        assertThat(jobs.find(early, "tester", ORG_ID, false).orElseThrow().status()).isEqualTo("SUCCEEDED");
+        assertThat(jobs.artifacts(early)).hasSize(4);
+        analyzer.delegate = null;
+        worker.process(jobs.claimNext().orElseThrow());
+        assertThat(jobs.find(later.getFirst(), "tester", ORG_ID, false).orElseThrow().status()).isEqualTo("SUCCEEDED");
+    }
+    @Test void uploadDuringCosStorageDoesNotRemoveEarlierReports() throws Exception {
+        String token = issue("tester");
+        String early = submitXml(token, recording(AnalysisType.REST), null);
+        var later = new ArrayList<String>();
+        storage.afterUpload = key -> {
+            storage.afterUpload = null;
+            try { later.add(submitXml(token, recording(AnalysisType.REST), null, RECORDING_XML.replace("115403", "125403"))); }
+            catch (Exception e) { throw new RuntimeException(e); }
+        };
+        worker.process(jobs.claimNext().orElseThrow());
+        assertThat(later).hasSize(1);
+        assertThat(jobs.find(early, "tester", ORG_ID, false).orElseThrow().status()).isEqualTo("SUCCEEDED");
+        assertThat(jobs.artifacts(early)).hasSize(5);
+        assertThat(storage.files).hasSize(6);
+    }
+    @Test void failedReplacementUploadLeavesRetainedRecordingAndArtifactsIntact() throws Exception {
+        String token = issue("tester");
+        String early = submitXml(token, "<r/>", null, "Exact Name-20261008-080000-46岁-女.xml");
+        worker.process(jobs.claimNext().orElseThrow());
+        var artifacts = jobs.artifacts(early);
+        storage.invalidOutputUrlAfter = 0;
+        assertThat(submitXmlStatus(token, "<r/>", null, null, "Exact Name-20261008-100000-46岁-女.xml"))
+                .isEqualTo(500);
+        assertThat(jobs.find(early, "tester", ORG_ID, false).orElseThrow().status()).isEqualTo("SUCCEEDED");
+        assertThat(jobs.artifacts(early)).containsExactlyElementsOf(artifacts);
+        assertThat(storage.files).hasSize(5);
+        assertThat(jobs.pendingCleanup()).isEmpty();
+    }
+    @Test void partialOutputCleanupIsDurableWithoutDeletingAnyInput() throws Exception {
+        String id = submitXml(issue("tester"), "<r/>", null);
+        storage.failAfter = 2;
+        storage.failDelete = true;
+        worker.process(jobs.claimNext().orElseThrow());
+        assertThat(jobs.pendingCleanup()).hasSize(2);
+        assertThat(jobs.artifacts(id)).hasSize(1);
+        storage.failDelete = false;
+        cleanup.run();
+        assertThat(jobs.pendingCleanup()).isEmpty();
+        assertThat(storage.files).hasSize(1).containsKey(jobs.artifacts(id).getFirst().objectKey());
+    }
+    @Test void identicalXmlUploadsReuseQueuedJob() throws Exception {
+        String token = issue("tester");
+        String first = submitXml(token, "<r/>", null);
+        String second = submitXml(token, "<r/>", null);
+        assertThat(second).isEqualTo(first);
+        assertThat(jobs.find(first, "tester", ORG_ID, false).orElseThrow().status()).isEqualTo("QUEUED");
+        assertThat(jobs.artifacts(first)).hasSize(1);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM analysis_job", Integer.class)).isEqualTo(1);
+        assertThat(storage.files).hasSize(1);
+        assertThat(jobs.claimNext().orElseThrow().id()).isEqualTo(second);
+    }
+    @Test void identicalUploadsReuseRunningRetryingAndSuccessfulJob() throws Exception {
+        String token = issue("tester");
+        String id = submitXml(token, recording(AnalysisType.REST), null);
+        String examId = jobs.find(id, "tester", ORG_ID, false).orElseThrow().examId();
+        submitPdf(token, RECORDING_PDF, null);
+        var running = jobs.claimNext().orElseThrow();
+        assertThat(submitXml(token, recording(AnalysisType.REST), null)).isEqualTo(id);
+        assertThat(jobs.isRunning(id)).isTrue();
+        assertThat(properties.workDirectory().resolve(id).resolve("upload.zip")).exists();
+        analyzer.reportFailure = true;
+        worker.process(running);
+        var waiting = jobs.find(id, "tester", ORG_ID, false).orElseThrow();
+        assertThat(submitXml(token, recording(AnalysisType.REST), null)).isEqualTo(id);
+        assertThat(jobs.find(id, "tester", ORG_ID, false).orElseThrow()).isEqualTo(waiting);
+        analyzer.reportFailure = false;
+        retryDue(id);
+        worker.process(jobs.claimNext().orElseThrow());
+        assertThat(queueType(examId)).isEqualTo("Rest");
+        var artifactIds = jobs.artifacts(id).stream().map(JobRepository.Artifact::id).toList();
+        var cloudKeys = new java.util.HashSet<>(storage.files.keySet());
+        db.update("DELETE FROM exam_queue WHERE exam_id = ?", examId);
+        assertThat(submitXml(token, recording(AnalysisType.REST), null)).isEqualTo(id);
+        assertThat(jobs.find(id, "tester", ORG_ID, false).orElseThrow().status()).isEqualTo("SUCCEEDED");
+        assertThat(jobs.artifacts(id)).extracting(JobRepository.Artifact::id).containsExactlyElementsOf(artifactIds);
+        assertThat(storage.files.keySet()).isEqualTo(cloudKeys);
+        assertThat(queueType(examId)).isNull(); // Re-uploading a completed recording is not a new completion.
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM analysis_job", Integer.class)).isEqualTo(1);
+    }
+    @Test void changedXmlWithSameFilenameCreatesAnotherExamAndPreservesEarlierInput() throws Exception {
+        String token = issue("tester");
+        String first = submitXml(token, "<r><data>first</data></r>", null);
+        String second = submitXml(token, "<r><data>corrected</data></r>", null);
+        assertThat(second).isNotEqualTo(first);
+        assertThat(jobs.find(first, "tester", ORG_ID, false).orElseThrow().examId())
+                .isNotEqualTo(jobs.find(second, "tester", ORG_ID, false).orElseThrow().examId());
+        assertThat(db.queryForList("SELECT status FROM analysis_job", String.class)).containsOnly("QUEUED");
+        assertThat(jobs.artifacts(first)).hasSize(1);
+        assertThat(storage.files).hasSize(2);
+        assertThat(submitXmlStatus(token, "<r><data>third</data></r>", jobs.find(first, "tester", ORG_ID, false).orElseThrow().examId()))
+                .isEqualTo(400);
+    }
+    @Test void duplicateRecordingNeverReturnsAnotherUploadersJob() throws Exception {
+        String first = submitXml(issue("tester"), "<r/>", null);
+        String second = submitXml(issue("other"), "<r/>", null);
+        assertThat(second).isNotEqualTo(first);
+        assertThat(jobs.find(second, "other", ORG_ID, false).orElseThrow().username()).isEqualTo("other");
+        assertThat(jobs.find(first, "other", ORG_ID, false)).isEmpty();
+    }
+    @Test void duplicateUploadStillValidatesExplicitExamAndType() throws Exception {
+        String token = issue("tester");
+        String id = submitXml(token, "<r/>", null);
+        String other = submitXml(token, "<r/>", null, "Another Patient-20260930-115403-51岁-女.xml");
+        String otherExam = jobs.find(other, "tester", ORG_ID, false).orElseThrow().examId();
+        assertThat(submitXmlStatus(token, "<r/>", otherExam)).isEqualTo(400);
+        assertThat(submitXmlStatus(token, "<r/>", java.util.UUID.randomUUID().toString())).isEqualTo(404);
+        assertThat(jobs.find(id, "tester", ORG_ID, false).orElseThrow().status()).isEqualTo("QUEUED");
+    }
+    @Test void failedJobGetsExactlyThreeAutomaticRetriesThenCanBeRetriedManually() throws Exception {
+        String token = issue("tester");
+        String id = submitXml(token, "<r/>", null);
+        Instant created = jobs.find(id, "tester", ORG_ID, false).orElseThrow().createdAt();
+        analyzer.fail = true;
+        for (int attempt = 1; attempt <= JobRepository.MAX_ATTEMPTS; attempt++) {
+            if (attempt > 1) retryDue(id);
+            var running = jobs.claimNext().orElseThrow();
+            assertThat(running.attemptCount()).isEqualTo(attempt);
+            worker.process(running);
+            var failed = jobs.find(id, "tester", ORG_ID, false).orElseThrow();
+            assertThat(failed.createdAt()).isEqualTo(created);
+            assertThat(failed.status()).isEqualTo(attempt < JobRepository.MAX_ATTEMPTS ? "RETRY" : "FAILED");
+            assertThat(jobs.claimNext()).isEmpty(); // Automatic retries honor the delay.
+            if (attempt < JobRepository.MAX_ATTEMPTS) {
+                assertThat(failed.retryAt()).isAfter(Instant.now().plusSeconds(20));
+                assertThat(failed.finishedAt()).isNull();
+            } else {
+                assertThat(failed.retryAt()).isNull();
+                assertThat(failed.finishedAt()).isNotNull();
+            }
+            assertThat(properties.workDirectory().resolve(id).resolve("upload.zip")).exists();
+            try (var logs = Files.list(properties.workDirectory().resolve(id).resolve("attempts"))) {
+                assertThat(logs.filter(p -> p.getFileName().toString().startsWith("failure-")).count()).isEqualTo(attempt);
+            }
+        }
+        assertThat(jobs.pending()).isZero();
+        http.perform(post("/api/jobs/" + id + "/retry")).andExpect(status().isUnauthorized());
+        http.perform(post("/api/jobs/" + id + "/retry").header("Authorization", "Bearer " + issue("other")))
+                .andExpect(status().isNotFound());
+        db.update("INSERT INTO organization(id,name) VALUES (?,?)", OTHER_ORG_ID, "Other Organization");
+        http.perform(post("/api/jobs/" + id + "/retry").header("Authorization", "Bearer " + issue("tester", OTHER_ORG_ID)))
+                .andExpect(status().isNotFound());
+        String body = http.perform(post("/api/jobs/" + id + "/retry").header("Authorization", "Bearer " + token))
+                .andExpect(status().isAccepted()).andExpect(header().string("Location", "/api/jobs/" + id))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.read(body, "$.job.status").toString()).isEqualTo("QUEUED");
+        var reset = jobs.find(id, "tester", ORG_ID, false).orElseThrow();
+        assertThat(reset.attemptCount()).isZero();
+        assertThat(reset.analysisDurationMs()).isNull();
+        assertThat(reset.errorMessage()).isNull();
+        var running = jobs.claimNext().orElseThrow();
+        http.perform(post("/api/jobs/" + id + "/retry").header("Authorization", "Bearer " + token))
+                .andExpect(status().isAccepted());
+        assertThat(jobs.find(id, "tester", ORG_ID, false).orElseThrow().attemptCount()).isEqualTo(1);
+        analyzer.fail = false;
+        worker.process(running);
+        assertThat(jobs.find(id, "tester", ORG_ID, false).orElseThrow().status()).isEqualTo("SUCCEEDED");
+        http.perform(post("/api/jobs/" + id + "/retry").header("Authorization", "Bearer " + token))
+                .andExpect(status().isConflict());
+    }
+    @Test void duplicateUploadRestoresMissingArchiveAndRetriesFailedJobWithSameId() throws Exception {
+        String token = issue("tester");
+        String id = submitXml(token, "<r/>", null);
+        analyzer.fail = true;
+        db.update("UPDATE analysis_job SET attempt_count = 3 WHERE id = ?", id);
+        worker.process(jobs.claimNext().orElseThrow());
+        Files.delete(properties.workDirectory().resolve(id).resolve("upload.zip"));
+        http.perform(post("/api/jobs/" + id + "/retry").header("Authorization", "Bearer " + token))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.message").value(
+                        "Saved ZIP is unavailable. Upload the original ZIP again to retry."));
+        assertThat(submitXml(token, "<r/>", null)).isEqualTo(id);
+        assertThat(properties.workDirectory().resolve(id).resolve("upload.zip")).exists();
+        assertThat(jobs.find(id, "tester", ORG_ID, false).orElseThrow().attemptCount()).isZero();
+        analyzer.fail = false;
+        worker.process(jobs.claimNext().orElseThrow());
+        assertThat(jobs.find(id, "tester", ORG_ID, false).orElseThrow().status()).isEqualTo("SUCCEEDED");
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM analysis_job", Integer.class)).isEqualTo(1);
+    }
+    @Test void restartPreservesAttemptBudgetAndLaterUploadDoesNotPreventManualRetry() throws Exception {
+        String token = issue("tester");
+        String id = submitXml(token, "<r/>", null);
+        db.update("UPDATE analysis_job SET attempt_count = 2 WHERE id = ?", id);
+        jobs.claimNext().orElseThrow();
+        jobs.interruptedJobs();
+        assertThat(jobs.find(id, "tester", ORG_ID, false).orElseThrow().attemptCount()).isEqualTo(3);
+        retryDue(id);
+        jobs.claimNext().orElseThrow();
+        jobs.interruptedJobs();
+        assertThat(jobs.find(id, "tester", ORG_ID, false).orElseThrow().status()).isEqualTo("FAILED");
+        submitXml(token, "<r/>", null, RECORDING_XML.replace("115403", "125403"));
+        http.perform(post("/api/jobs/" + id + "/retry").header("Authorization", "Bearer " + token))
+                .andExpect(status().isAccepted());
+    }
+    private void retryDue(String id) {
+        db.update("UPDATE analysis_job SET retry_at = ? WHERE id = ?", java.sql.Timestamp.from(Instant.now().minusSeconds(1)), id);
+    }
+    @Test void failedLaterAnalysisLeavesEarlierExamSuccessful() throws Exception {
+        String token = issue("tester");
+        String early = submitXml(token, "<r/>", null);
+        worker.process(jobs.claimNext().orElseThrow());
+        var artifacts = jobs.artifacts(early);
+        String late = submitXml(token, "<r/>", null, RECORDING_XML.replace("115403", "125403"));
+        analyzer.fail = true;
+        worker.process(jobs.claimNext().orElseThrow());
+        assertThat(jobs.find(early, "tester", ORG_ID, false).orElseThrow().status()).isEqualTo("SUCCEEDED");
+        assertThat(jobs.find(late, "tester", ORG_ID, false).orElseThrow().status()).isEqualTo("RETRY");
+        assertThat(jobs.artifacts(early)).containsExactlyElementsOf(artifacts);
+    }
+    @Test void matchingDemographicsNeverConsolidateExistingExams() throws Exception {
+        String token = issue("tester");
+        var ids = new ArrayList<String>();
+        for (String time : List.of("080000", "090000", "100000")) {
+            ids.add(submitXml(token, "<r/>", null, "Exact Name-20261008-" + time + "-46岁-女.xml"));
+        }
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM exam", Integer.class)).isEqualTo(3);
+        assertThat(db.queryForList("SELECT exam_id FROM analysis_job", String.class)).doesNotHaveDuplicates();
+        assertThat(storage.files).hasSize(3);
+    }
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void legacyTypeDetectionDoesNotReplaceAnotherExam(boolean legacyIsEarlier) throws Exception {
+        String token = issue("tester");
+        String legacy = submitXml(token, "<r/>", null, "Exact Name-20261008-" + (legacyIsEarlier ? "080000" : "100000") + "-46岁-女.xml");
+        db.update("UPDATE analysis_job SET analysis_type = NULL WHERE id = ?", legacy);
+        submitXml(token, "<r/>", null, "Exact Name-20261008-" + (legacyIsEarlier ? "100000" : "080000") + "-46岁-女.xml");
+        worker.process(jobs.claimNext().orElseThrow());
+        worker.process(jobs.claimNext().orElseThrow());
+        assertThat(db.queryForList("SELECT status FROM analysis_job", String.class)).containsOnly("SUCCEEDED");
+        assertThat(storage.files).hasSize(10);
+    }
+    @Test void rejectsAnotherPatientsRecordingAndAnotherUsersExam() throws Exception {
+        String token = issue("tester");
+        String id = submitXml(token, "<r><PATDATA><ID>P-123</ID></PATDATA></r>", null);
+        String examId = jobs.find(id, "tester", ORG_ID, false).orElseThrow().examId();
+        http.perform(get("/api/exams")).andExpect(status().isUnauthorized());
+        String other = issue("other");
+        http.perform(get("/api/exams").header("Authorization", "Bearer " + other))
+                .andExpect(jsonPath("$.length()").value(0));
+        assertThat(submitXmlStatus(other, "<r/>", examId)).isEqualTo(404);
+        assertThat(submitXmlStatus(token, "<r><PATDATA><ID>P-999</ID></PATDATA></r>", examId,
+                null, "Other Patient-20260930-115403-51岁-女.xml"))
+                .isEqualTo(400);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM analysis_job WHERE exam_id = ?", Integer.class, examId))
+                .isEqualTo(1);
+    }
+    @Test void tokenCannotAccessAnotherOrganizationWithSameUsername() throws Exception {
+        db.update("INSERT INTO organization(id,name) VALUES (?,?)", OTHER_ORG_ID, "Other Organization");
+        String first = issue("tester");
+        String second = issue("tester", OTHER_ORG_ID);
+        String firstJob = submitXml(first, "<r/>", null);
+        String firstExam = jobs.find(firstJob, "tester", ORG_ID, false).orElseThrow().examId();
+        worker.process(jobs.claimNext().orElseThrow());
+        String outputId = jobs.artifacts(firstJob).stream().filter(a -> a.kind().equals("OUTPUT"))
+                .findFirst().orElseThrow().id();
+        String inputId = jobs.artifacts(firstJob).stream().filter(a -> a.kind().equals("INPUT"))
+                .findFirst().orElseThrow().id();
+        String secondJob = submitXml(second, "<r/>", null);
+        assertThat(db.queryForObject("SELECT org_id FROM exam WHERE id = "
+                + "(SELECT exam_id FROM analysis_job WHERE id = ?)", String.class, secondJob))
+                .isEqualTo(OTHER_ORG_ID);
+        http.perform(get("/api/exams").header("Authorization", "Bearer " + second))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].orgId").value(OTHER_ORG_ID));
+        http.perform(get("/api/jobs").header("Authorization", "Bearer " + second))
+                .andExpect(jsonPath("$.length()").value(1));
+        http.perform(get("/api/jobs/" + firstJob).header("Authorization", "Bearer " + second))
+                .andExpect(status().isNotFound());
+        http.perform(get("/api/jobs/" + firstJob + "/outputs/" + outputId + "/download")
+                .header("Authorization", "Bearer " + second)).andExpect(status().isNotFound());
+        http.perform(get("/api/jobs/" + firstJob + "/inputs/" + inputId + "/download")
+                .header("Authorization", "Bearer " + second)).andExpect(status().isNotFound());
+        assertThat(submitXmlStatus(second, "<r/>", firstExam)).isEqualTo(404);
+        assertThat(submitXmlStatus(second, "<r/>", null, ORG_ID)).isEqualTo(403);
+    }
+    @Test void adminMustChooseOrganizationWhenCreatingExam() throws Exception {
+        String admin = login();
+        assertThat(submitXmlStatus(admin, "<r/>", null)).isEqualTo(400);
+        assertThat(storage.files).isEmpty();
+        assertThat(submitXmlStatus(admin, "<r/>", null, ORG_ID)).isEqualTo(202);
+        assertThat(db.queryForObject("SELECT org_id FROM exam WHERE username = 'tester'", String.class))
+                .isEqualTo(ORG_ID);
+    }
+    @Test void rejectsMalformedXmlBeforeCreatingAnExam() throws Exception {
+        String token = issue("tester");
+        assertThat(submitXmlStatus(token, "<r/>", null, null, "recording.xml")).isEqualTo(400);
+        assertThat(submitXmlStatus(token, "<!DOCTYPE r [<!ENTITY x SYSTEM 'file:///private'>]><r>&x;</r>", ""))
+                .isEqualTo(400);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM exam", Integer.class)).isZero();
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM analysis_job", Integer.class)).isZero();
+    }
+    @Test void jobAndDownloadsAreRestrictedToOwner() throws Exception {
+        String token = issue("tester");
+        String id = submit(token, AnalysisType.REST, "AUTO");
+        worker.process(jobs.claimNext().orElseThrow());
+        String other = issue("other");
+        http.perform(get("/api/jobs/" + id).header("Authorization", "Bearer " + other)).andExpect(status().isNotFound());
+        http.perform(get("/api/jobs/" + id + "/outputs/" + jobs.artifacts(id).stream()
+                        .filter(a -> a.kind().equals("OUTPUT")).findFirst().orElseThrow().id() + "/download")
+                .header("Authorization", "Bearer " + other)).andExpect(status().isNotFound());
+        http.perform(get("/api/jobs/" + id + "/inputs/" + jobs.artifacts(id).stream()
+                        .filter(a -> a.kind().equals("INPUT")).findFirst().orElseThrow().id() + "/download")
+                .header("Authorization", "Bearer " + other)).andExpect(status().isNotFound());
+        http.perform(get("/api/jobs").header("Authorization", "Bearer " + other)).andExpect(jsonPath("$.length()").value(0));
+    }
+    @Test void rejectsTypeMismatchBeforeInvokingAnalyzer() throws Exception {
+        String token = issue("tester");
+        byte[] zip;
+        try (var bytes = new ByteArrayOutputStream(); var archive = new ZipOutputStream(bytes)) {
+            archive.putNextEntry(new ZipEntry(RECORDING_XML));
+            archive.write(recording(AnalysisType.STRESS).getBytes(StandardCharsets.UTF_8));
+            archive.closeEntry();
+            archive.finish();
+            zip = bytes.toByteArray();
+        }
+        http.perform(multipart("/api/jobs").file(new MockMultipartFile("file", "recording.zip", "application/zip", zip))
+                .param("type", "REST").header("Authorization", "Bearer " + token)).andExpect(status().isBadRequest());
+        assertThat(analyzer.type).isNull();
+        assertThat(storage.files).isEmpty();
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM exam", Integer.class)).isZero();
+        assertThat(jobs.claimNext()).isEmpty();
+    }
+    @ParameterizedTest
+    @ValueSource(ints = {1, 2, 3, 4})
+    void rollsBackCloudUploadsWhenAnyGeneratedFileUploadFails(int failAfter) throws Exception {
+        storage.failAfter = failAfter;
+        String id = submit(issue("tester"), AnalysisType.REST, "AUTO");
+        worker.process(jobs.claimNext().orElseThrow());
+        assertThat(jobs.find(id, "tester", ORG_ID, false).orElseThrow().status()).isEqualTo("RETRY");
+        assertThat(jobs.find(id, "tester", ORG_ID, false).orElseThrow().analysisDurationMs()).isNotNull();
+        assertThat(jobs.artifacts(id)).extracting(JobRepository.Artifact::kind).containsExactly("INPUT");
+        assertThat(storage.files).hasSize(1);
+    }
+    @Test void rollsBackArtifactRowsAndCloudFilesWhenPersistenceFails() throws Exception {
+        // Let the first output row insert, then fail the second row's URL constraint.
+        storage.invalidOutputUrlAfter = 2;
+        String id = submit(issue("tester"), AnalysisType.REST, "AUTO");
+        worker.process(jobs.claimNext().orElseThrow());
+        assertThat(jobs.find(id, "tester", ORG_ID, false).orElseThrow().status()).isEqualTo("RETRY");
+        assertThat(jobs.artifacts(id)).extracting(JobRepository.Artifact::kind).containsExactly("INPUT");
+        assertThat(storage.files).hasSize(1);
+    }
+    @Test void reportFailureDoesNotUploadOrPersistPartialOutputs() throws Exception {
+        analyzer.reportFailure = true;
+        String id = submit(issue("tester"), AnalysisType.REST, "AUTO");
+        worker.process(jobs.claimNext().orElseThrow());
+        assertThat(jobs.find(id, "tester", ORG_ID, false).orElseThrow().errorMessage()).contains("Report generation failed");
+        assertThat(jobs.find(id, "tester", ORG_ID, false).orElseThrow().analysisDurationMs()).isNotNull().isNotNegative();
+        assertThat(jobs.artifacts(id)).extracting(JobRepository.Artifact::kind).containsExactly("INPUT");
+        assertThat(storage.files).hasSize(1);
+        assertThat(Path.of("target/test-jobs", id)).exists();
+    }
+    @Test void emptyReportStopsBeforeAnyOutputUploads() throws Exception {
+        analyzer.emptyReport = true;
+        String id = submit(issue("tester"), AnalysisType.REST, "AUTO");
+        worker.process(jobs.claimNext().orElseThrow());
+        assertThat(jobs.find(id, "tester", ORG_ID, false).orElseThrow().errorMessage()).contains("empty output");
+        assertThat(jobs.artifacts(id)).extracting(JobRepository.Artifact::kind).containsExactly("INPUT");
+        assertThat(storage.files).hasSize(1);
+    }
+    @EnabledOnOs(OS.WINDOWS)
+    @ParameterizedTest
+    @EnumSource(value = AnalysisType.class, names = {"STRESS", "REST"})
+    void nativeBspAndReportPipelineUploadsAllFilesAndRecordsLocations(AnalysisType type) throws Exception {
+        Path bin = Files.createDirectories(temp.resolve("native bundle"));
+        Path executable = Files.writeString(bin.resolve("analyzer.exe"), "fixture");
+        Path reportExecutable = Files.writeString(bin.resolve(type == AnalysisType.STRESS ? "HyperQReportCli.exe" : "HyperQReportRestCli.exe"), "fixture");
+        AppProperties nativeConfig = new AppProperties(properties.bootstrap(), properties.tokenLifetime(), properties.workDirectory(),
+                properties.processTimeout(), properties.maxExpandedBytes(), properties.maxZipEntries(), properties.maxPendingJobs(),
+                false, executable, executable, properties.cos());
+        List<String> stages = new ArrayList<>();
+        var elapsedNanos = new java.util.concurrent.atomic.AtomicLong();
+        analyzer.delegate = new NativeAnalyzer(nativeConfig, new ProcessRunner() {
+            @Override public int run(List<String> command, Path working, Map<String, String> environment, Path log, java.time.Duration timeout) throws IOException {
+                assertThat(storage.files).hasSize(1);
+                assertThat(db.queryForObject("SELECT COUNT(*) FROM exam_artifact WHERE kind = 'OUTPUT'", Integer.class)).isZero();
+                String stem = RECORDING_XML.substring(0, RECORDING_XML.length() - 4);
+                if (command.getFirst().equals(executable.toString())) {
+                    stages.add("analysis");
+                    elapsedNanos.addAndGet(2_000_000_000L);
+                    Path input = Path.of(command.getLast()).getParent();
+                    Files.writeString(input.resolve(stem + "_bsp"), "<result/>");
+                    if (type == AnalysisType.REST) Files.writeString(input.resolve(stem + "_vis.xml"), "<visualization/>");
+                } else {
+                    stages.add("report");
+                    elapsedNanos.addAndGet(3_000_000_000L);
+                    assertThat(command.getFirst()).isEqualTo(reportExecutable.toString());
+                    assertThat(Path.of(command.getLast())).exists().hasContent("<result/>");
+                    String reportStem = stem + (type == AnalysisType.STRESS ? "-S" : "-R");
+                    Files.writeString(working.resolve(reportStem + ".pdf"), "%PDF-1.7");
+                    Files.writeString(working.resolve(reportStem + ".xlsx"), "workbook");
+                }
+                return 0;
+            }
+        });
+        String token = issue("tester");
+        String id = submit(token, type, "AUTO");
+        elapsedNanos.addAndGet(11_000_000_000L); // Simulated queue wait is outside the measurement.
+        storage.afterUpload = key -> elapsedNanos.addAndGet(7_000_000_000L);
+        var timedWorker = new JobWorker(jobs, properties, new ZipExtractor(properties), new RecordingInspector(),
+                analyzer, storage, cleanup, elapsedNanos::get);
+        timedWorker.process(jobs.claimNext().orElseThrow());
+        assertThat(stages).containsExactly("analysis", "report");
+        assertThat(jobs.find(id, "tester", ORG_ID, false).orElseThrow().status()).isEqualTo("SUCCEEDED");
+        assertThat(jobs.find(id, "tester", ORG_ID, false).orElseThrow().analysisDurationMs()).isEqualTo(5_000L);
+        http.perform(get("/api/jobs/" + id).header("Authorization", "Bearer " + token))
+                .andExpect(jsonPath("$.job.analysisDurationMs").value(5_000));
+        assertOutputArtifacts(id, type);
+        assertThat(Path.of("target/test-jobs", id)).doesNotExist();
+    }
+
+    private void assertOutputArtifacts(String id, AnalysisType type) {
+        String stem = RECORDING_XML.substring(0, RECORDING_XML.length() - 4);
+        String reportStem = stem + (type == AnalysisType.STRESS ? "-S" : "-R");
+        List<String> expected = new ArrayList<>(List.of(stem + "_bsp", reportStem + ".pdf", reportStem + ".xlsx"));
+        if (type == AnalysisType.REST) expected.add(stem + "_vis.xml");
+        var artifacts = jobs.artifacts(id).stream().filter(a -> a.kind().equals("OUTPUT")).toList();
+        assertThat(artifacts).extracting(JobRepository.Artifact::fileName).containsExactlyInAnyOrderElementsOf(expected);
+        String examId = jobs.find(id, "tester", ORG_ID, false).orElseThrow().examId();
+        for (var artifact : artifacts) {
+            assertThat(artifact.examId()).isEqualTo(examId);
+            assertThat(artifact.objectKey()).startsWith("tests/" + ORG_ID + "/" + stem + "/" + id + "/");
+            assertThat(storage.files).containsKey(artifact.objectKey());
+            assertThat(artifact.objectUrl()).isEqualTo("https://test.cos.example/" + artifact.objectKey()).doesNotContain("signature=");
+            assertThat(artifact.sizeBytes()).isEqualTo(storage.files.get(artifact.objectKey()).length);
+        }
+    }
+    @Test void recordsAnalyzerFailureAndRecoversInterruptedJobs() throws Exception {
+        analyzer.fail = true;
+        String id = submit(issue("tester"), AnalysisType.REST, "AUTO");
+        worker.process(jobs.claimNext().orElseThrow());
+        assertThat(jobs.find(id, "tester", ORG_ID, false).orElseThrow().errorMessage()).contains("license");
+        assertThat(jobs.find(id, "tester", ORG_ID, false).orElseThrow().analysisDurationMs()).isNotNull().isNotNegative();
+        String queued = submitXml(issue("tester"), recording(AnalysisType.REST), null, RECORDING_XML.replace("115403", "125403"));
+        jobs.claimNext().orElseThrow();
+        jobs.interruptedJobs();
+        assertThat(jobs.find(queued, "tester", ORG_ID, false).orElseThrow().status()).isEqualTo("RETRY");
+        assertThat(storage.files).hasSize(2);
+        assertThat(jobs.find(id, "tester", ORG_ID, false).orElseThrow().status()).isEqualTo("RETRY");
+    }
+    private static String recording(AnalysisType type) {
+        return type == AnalysisType.STRESS ? "<r><rectype>EXERCISE_ECG</rectype></r>"
+                : "<r><effectiveTime><exerciseTime value=\"0 0\"/></effectiveTime></r>";
+    }
+
+    @Test void pdfFirstWaitsLocallyAndXmlLaterAttachesItToSameExam() throws Exception {
+        String token = issue("tester");
+        String pdfId = submitPdf(token, RECORDING_PDF, null);
+        var pdf = pdfRepository.find(pdfId, "tester", ORG_ID, false).orElseThrow();
+        assertThat(pdf.status()).isEqualTo("WAITING_XML");
+        assertThat(pdf.analysisType()).isNull();
+        assertThat(pdfPath(pdfId, RECORDING_PDF)).exists();
+        assertThat(storage.files).isEmpty();
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM exam_artifact", Integer.class)).isZero();
+        assertThat(jobs.exams("tester", ORG_ID, false).getFirst().type()).isNull();
+        http.perform(get("/api/pdfs/" + pdfId + "/download").header("Authorization", "Bearer " + token))
+                .andExpect(status().isConflict());
+
+        String jobId = submitXml(token, recording(AnalysisType.STRESS), pdf.examId());
+        pdf = pdfRepository.find(pdfId, "tester", ORG_ID, false).orElseThrow();
+        assertThat(pdf.status()).isEqualTo("STORED");
+        assertThat(pdf.analysisType()).isEqualTo("STRESS");
+        assertThat(pdf.jobId()).isEqualTo(jobId);
+        assertThat(pdf.examId()).isEqualTo(jobs.find(jobId, "tester", ORG_ID, false).orElseThrow().examId());
+        assertThat(jobs.exams("tester", ORG_ID, false)).hasSize(1);
+        assertThat(pdfPath(pdfId, RECORDING_PDF)).doesNotExist();
+        var artifact = jobs.artifacts(jobId).stream().filter(a -> a.id().equals(pdfId)).findFirst().orElseThrow();
+        assertThat(artifact.kind()).isEqualTo("INPUT");
+        assertThat(artifact.fileName()).isEqualTo(RECORDING_PDF);
+        assertThat(artifact.objectKey()).startsWith("tests/" + ORG_ID + "/" + RECORDING_XML.substring(0, RECORDING_XML.length() - 4) + "/");
+        assertThat(storage.files).containsKey(artifact.objectKey());
+        http.perform(get("/api/pdfs/" + pdfId + "/download").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.url").value("https://test.cos.example/" + artifact.objectKey() + "?signature=test"));
+    }
+
+    @Test void xmlFirstStoresUppercasePdfAndKeepsGeneratedReportSeparate() throws Exception {
+        String token = issue("tester");
+        String jobId = submitXml(token, recording(AnalysisType.REST), null, RECORDING_XML.toUpperCase(java.util.Locale.ROOT));
+        String pdfId = submitPdf(token, RECORDING_PDF.replace(".pdf", ".PDF"), null);
+        assertThat(pdfRepository.find(pdfId, "tester", ORG_ID, false).orElseThrow().analysisType()).isEqualTo("REST");
+        worker.process(jobs.claimNext().orElseThrow());
+        assertThat(jobs.artifacts(jobId).stream().filter(a -> a.fileName().toLowerCase(java.util.Locale.ROOT).endsWith(".pdf")))
+                .extracting(JobRepository.Artifact::kind).containsExactlyInAnyOrder("INPUT", "OUTPUT");
+        var xml = jobs.artifacts(jobId).stream().filter(a -> a.kind().equals("INPUT") && a.fileName().endsWith(".XML")).findFirst().orElseThrow();
+        http.perform(get("/api/jobs/" + jobId + "/input/download").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.url").value("https://test.cos.example/" + xml.objectKey() + "?signature=test"));
+    }
+
+    @Test void pdfNeedsExactStemAndOtherTimesHaveSeparateExams() throws Exception {
+        String token = issue("tester");
+        String pdfId = submitPdf(token, RECORDING_PDF, null);
+        String restId = submitXml(token, recording(AnalysisType.REST), null, RECORDING_XML.replace("115403", "114227"));
+        assertThat(pdfRepository.find(pdfId, "tester", ORG_ID, false).orElseThrow().status()).isEqualTo("WAITING_XML");
+        String stressId = submitXml(token, recording(AnalysisType.STRESS), null);
+        var pdf = pdfRepository.find(pdfId, "tester", ORG_ID, false).orElseThrow();
+        assertThat(pdf.jobId()).isEqualTo(stressId).isNotEqualTo(restId);
+        assertThat(jobs.exams("tester", ORG_ID, false)).hasSize(2);
+        assertThat(jobs.find(restId, "tester", ORG_ID, false).orElseThrow().examId()).isNotEqualTo(pdf.examId());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"郭四娇-20260930-115403-51岁-女.xml", "郭四姣-20261001-115403-51岁-女.xml",
+            "郭四姣-20260930-115403-52岁-女.xml", "郭四姣-20260930-115403-51岁-男.xml"})
+    void differentDemographicsDoNotAttachPdf(String xmlName) throws Exception {
+        String token = issue("tester");
+        String pdfId = submitPdf(token, RECORDING_PDF, null);
+        submitXml(token, recording(AnalysisType.REST), null, xmlName);
+        assertThat(pdfRepository.find(pdfId, "tester", ORG_ID, false).orElseThrow().status()).isEqualTo("WAITING_XML");
+        assertThat(jobs.exams("tester", ORG_ID, false)).hasSize(2);
+        String examId = pdfRepository.find(pdfId, "tester", ORG_ID, false).orElseThrow().examId();
+        assertThat(submitXmlStatus(token, recording(AnalysisType.REST), examId, null, xmlName)).isEqualTo(400);
+    }
+
+    @Test void pdfGroupingCrossesUsersButDownloadsAndVisibilityStayWithUploaderAndOrganization() throws Exception {
+        String pdfToken = issue("pdf-user");
+        String xmlToken = issue("xml-user");
+        String pdfId = submitPdf(pdfToken, RECORDING_PDF, null);
+        String jobId = submitXml(xmlToken, recording(AnalysisType.STRESS), null);
+        assertThat(jobs.exams("pdf-user", ORG_ID, false)).hasSize(1);
+        http.perform(get("/api/pdfs/" + pdfId + "/download").header("Authorization", "Bearer " + pdfToken)).andExpect(status().isOk());
+        http.perform(get("/api/pdfs/" + pdfId).header("Authorization", "Bearer " + xmlToken)).andExpect(status().isNotFound());
+        http.perform(get("/api/pdfs").header("Authorization", "Bearer " + xmlToken)).andExpect(jsonPath("$.length()").value(0));
+        http.perform(get("/api/jobs/" + jobId).header("Authorization", "Bearer " + xmlToken)).andExpect(jsonPath("$.inputs.length()").value(1));
+        http.perform(get("/api/exams/recent").header("Authorization", "Bearer " + xmlToken))
+                .andExpect(jsonPath("$[0].recordings[0].inputs.length()").value(1));
+        http.perform(get("/api/exams/recent").header("Authorization", "Bearer " + pdfToken))
+                .andExpect(jsonPath("$[0].recordings.length()").value(0));
+        http.perform(get("/api/jobs/" + jobId + "/inputs/" + pdfId + "/download").header("Authorization", "Bearer " + xmlToken))
+                .andExpect(status().isNotFound());
+        http.perform(get("/api/jobs/" + jobId).header("Authorization", "Bearer " + pdfToken)).andExpect(status().isNotFound());
+        db.update("INSERT INTO organization(id,name) VALUES (?,?)", OTHER_ORG_ID, "Second Organization");
+        String otherOrg = issue("pdf-user", OTHER_ORG_ID);
+        http.perform(get("/api/pdfs/" + pdfId + "/download").header("Authorization", "Bearer " + otherOrg)).andExpect(status().isNotFound());
+        http.perform(get("/api/pdfs").header("Authorization", "Bearer " + otherOrg)).andExpect(jsonPath("$.length()").value(0));
+        String otherPdf = submitPdf(otherOrg, RECORDING_PDF, null);
+        assertThat(pdfRepository.find(otherPdf, "pdf-user", OTHER_ORG_ID, false).orElseThrow().status()).isEqualTo("WAITING_XML");
+        http.perform(multipart("/api/pdfs").file(pdfFile(RECORDING_PDF)).param("orgId", OTHER_ORG_ID)
+                .header("Authorization", "Bearer " + pdfToken)).andExpect(status().isForbidden());
+    }
+
+    @Test void rejectsInvalidPdfUploadsAndUnauthorizedRequests() throws Exception {
+        http.perform(multipart("/api/pdfs").file(pdfFile(RECORDING_PDF))).andExpect(status().isUnauthorized());
+        String token = issue("tester");
+        for (var file : List.of(pdfFile("recording.pdf"), pdfFile("invalid:name.pdf"), pdfFile(RECORDING_XML),
+                new MockMultipartFile("file", RECORDING_PDF, "application/pdf", new byte[0]),
+                new MockMultipartFile("file", RECORDING_PDF, "application/pdf", "not a PDF".getBytes(StandardCharsets.UTF_8)))) {
+            http.perform(multipart("/api/pdfs").file(file).header("Authorization", "Bearer " + token)).andExpect(status().isBadRequest());
+        }
+        var huge = new MockMultipartFile("file", RECORDING_PDF, "application/pdf", new byte[]{1}) {
+            @Override public long getSize() { return 201L * 1024 * 1024; }
+        };
+        http.perform(multipart("/api/pdfs").file(huge).header("Authorization", "Bearer " + token)).andExpect(status().isContentTooLarge());
+        http.perform(multipart("/api/pdfs").file(pdfFile(RECORDING_PDF)).header("Authorization", "Bearer " + login()))
+                .andExpect(status().isBadRequest());
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM exam", Integer.class)).isZero();
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM uploaded_pdf", Integer.class)).isZero();
+        assertThat(storage.files).isEmpty();
+    }
+
+    @Test void pdfIsPreservedWhenAnalysisOrReportsFail() throws Exception {
+        String token = issue("tester");
+        String jobId = submitXml(token, recording(AnalysisType.REST), null);
+        String pdfId = submitPdf(token, RECORDING_PDF, null);
+        analyzer.reportFailure = true;
+        worker.process(jobs.claimNext().orElseThrow());
+        assertThat(jobs.find(jobId, "tester", ORG_ID, false).orElseThrow().status()).isEqualTo("RETRY");
+        assertThat(jobs.artifacts(jobId)).extracting(JobRepository.Artifact::kind).containsExactly("INPUT", "INPUT");
+        assertThat(pdfRepository.find(pdfId, "tester", ORG_ID, false).orElseThrow().status()).isEqualTo("STORED");
+        assertThat(storage.files).hasSize(2);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void pdfStorageOrDatabaseFailureKeepsLocalFileForAutomaticRetry(boolean databaseFailure) throws Exception {
+        String token = issue("tester");
+        String jobId = submitXml(token, recording(AnalysisType.REST), null);
+        if (databaseFailure) storage.invalidOutputUrlAfter = 1;
+        else storage.failAfter = 1;
+        String pdfId = submitPdf(token, RECORDING_PDF, null);
+        assertThat(pdfRepository.find(pdfId, "tester", ORG_ID, false).orElseThrow().status()).isEqualTo("RETRY");
+        assertThat(pdfPath(pdfId, RECORDING_PDF)).exists();
+        assertThat(jobs.artifacts(jobId)).hasSize(1);
+        assertThat(storage.files).hasSize(1);
+        storage.failAfter = Integer.MAX_VALUE;
+        storage.invalidOutputUrlAfter = Integer.MAX_VALUE;
+        db.update("UPDATE uploaded_pdf SET retry_at = NULL WHERE id = ?", pdfId);
+        pdfs.processReady();
+        assertThat(pdfRepository.find(pdfId, "tester", ORG_ID, false).orElseThrow().status()).isEqualTo("STORED");
+        assertThat(pdfPath(pdfId, RECORDING_PDF)).doesNotExist();
+        assertThat(jobs.artifacts(jobId)).hasSize(2);
+        assertThat(storage.files).hasSize(2);
+    }
+
+    @Test void pdfStorageRecoversFromRestartAndRemovesInterruptedCosObject() throws Exception {
+        String token = issue("tester");
+        String pdfId = submitPdf(token, RECORDING_PDF, null);
+        // Simulate a restart after XML registration and COS upload, before artifact persistence.
+        storage.failAfter = 1;
+        submitXml(token, recording(AnalysisType.STRESS), null);
+        storage.failAfter = Integer.MAX_VALUE;
+        var plan = pdfRepository.claim(pdfId).orElseThrow();
+        storage.upload(plan.key(), pdfPath(pdfId, RECORDING_PDF));
+        var restarted = new PdfService(pdfRepository, jobs, properties, storage, new ExamMetadataParser(),
+                new ExamUploadAccess(jobs), cleanup);
+        restarted.processReady();
+        assertThat(pdfRepository.find(pdfId, "tester", ORG_ID, false).orElseThrow().status()).isEqualTo("STORED");
+        assertThat(storage.files).hasSize(2).doesNotContainKey(plan.key());
+        assertThat(pdfPath(pdfId, RECORDING_PDF)).doesNotExist();
+    }
+
+    @Test void laterXmlNeverRemovesAnEarlierSourcePdf() throws Exception {
+        String token = issue("tester");
+        String jobId = submitXml(token, recording(AnalysisType.REST), null);
+        String pdfId = submitPdf(token, RECORDING_PDF, null);
+        var artifacts = jobs.artifacts(jobId);
+        String later = submitXml(token, recording(AnalysisType.REST), null, RECORDING_XML.replace("115403", "125403"));
+        assertThat(jobs.artifacts(jobId)).containsExactlyElementsOf(artifacts);
+        assertThat(pdfRepository.find(pdfId, "tester", ORG_ID, false).orElseThrow().status()).isEqualTo("STORED");
+        assertThat(jobs.artifacts(later)).hasSize(1);
+        assertThat(storage.files).hasSize(3);
+    }
+
+    @Test void distinctXmlWithSameStemGetsItsOwnPdfAndExplicitSelectionCanTargetEarlierExam() throws Exception {
+        String token = issue("tester");
+        String earlier = submit(token, AnalysisType.REST, "AUTO");
+        String earlierExam = jobs.find(earlier, "tester", ORG_ID, false).orElseThrow().examId();
+        String earlierPdf = submitPdf(token, RECORDING_PDF, null);
+        worker.process(jobs.claimNext().orElseThrow());
+        String latest = submitXml(token, recording(AnalysisType.REST).replace("</r>", "<changed/></r>"), null);
+        String latestExam = jobs.find(latest, "tester", ORG_ID, false).orElseThrow().examId();
+        worker.process(jobs.claimNext().orElseThrow());
+        assertThat(latestExam).isNotEqualTo(earlierExam);
+        assertThat(queueType(latestExam)).isNull();
+        String latestPdf = submitPdf(token, RECORDING_PDF, null);
+        assertThat(pdfRepository.find(latestPdf, "tester", ORG_ID, false).orElseThrow().examId()).isEqualTo(latestExam);
+        assertThat(pdfRepository.find(earlierPdf, "tester", ORG_ID, false).orElseThrow().jobId()).isEqualTo(earlier);
+        String explicit = submitPdf(token, RECORDING_PDF, earlierExam);
+        assertThat(pdfRepository.find(explicit, "tester", ORG_ID, false).orElseThrow().jobId()).isEqualTo(earlier);
+        assertThat(queueType(latestExam)).isEqualTo("Rest");
+        assertThat(queueType(earlierExam)).isEqualTo("Rest");
+    }
+
+    @Test void anotherSourcePdfRemovesIncompleteNotificationUntilStorageCompletes() throws Exception {
+        String token = issue("tester");
+        String job = submit(token, AnalysisType.REST, "AUTO");
+        String exam = jobs.find(job, "tester", ORG_ID, false).orElseThrow().examId();
+        submitPdf(token, RECORDING_PDF, null);
+        worker.process(jobs.claimNext().orElseThrow());
+        assertThat(queueType(exam)).isEqualTo("Rest");
+        storage.failAfter = storage.files.size();
+        String pending = submitPdf(token, RECORDING_PDF, null);
+        assertThat(queueType(exam)).isNull();
+        assertThat(jobs.findExam(exam, "tester", ORG_ID, false).orElseThrow().completedAt()).isNull();
+        storage.failAfter = Integer.MAX_VALUE;
+        db.update("UPDATE uploaded_pdf SET retry_at = NULL WHERE id = ?", pending);
+        pdfs.processReady();
+        assertThat(queueType(exam)).isEqualTo("Rest");
+        assertThat(jobs.findExam(exam, "tester", ORG_ID, false).orElseThrow().completedAt()).isNotNull();
+    }
+
+    @Test void historicalDiscardedExamsDoNotAppearAsWaitingForXml() throws Exception {
+        String token = issue("tester");
+        String job = submit(token, AnalysisType.REST, "AUTO");
+        db.update("UPDATE analysis_job SET status = 'DISCARDED' WHERE id = ?", job);
+        http.perform(get("/api/exams/recent").header("Authorization", "Bearer " + token))
+                .andExpect(jsonPath("$.length()").value(0));
+        http.perform(get("/api/exams").header("Authorization", "Bearer " + token))
+                .andExpect(jsonPath("$.length()").value(0));
+        http.perform(get("/api/jobs/" + job).header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.job.status").value("DISCARDED"));
+    }
+
+    @Test void identicalXmlUploadKeepsStoredPdfAndItsExistingJob() throws Exception {
+        String token = issue("tester");
+        String oldId = submitXml(token, recording(AnalysisType.STRESS), null);
+        String pdfId = submitPdf(token, RECORDING_PDF, null);
+        String replacement = submitXml(token, recording(AnalysisType.STRESS), null);
+        assertThat(replacement).isEqualTo(oldId);
+        assertThat(jobs.artifacts(oldId)).hasSize(2);
+        assertThat(pdfRepository.find(pdfId, "tester", ORG_ID, false).orElseThrow().jobId()).isEqualTo(replacement);
+        assertThat(jobs.artifacts(replacement)).extracting(JobRepository.Artifact::id).contains(pdfId);
+        assertThat(storage.files).hasSize(2);
+    }
+
+    @Test void repeatedPdfsAreStoredWithoutDiscardingEarlierSourceFiles() throws Exception {
+        String token = issue("tester");
+        String jobId = submitXml(token, recording(AnalysisType.STRESS), null);
+        worker.process(jobs.claimNext().orElseThrow());
+        String oldPdf = submitPdf(token, RECORDING_PDF, null);
+        String newPdf = submitPdf(token, RECORDING_PDF, null);
+        assertThat(pdfRepository.find(oldPdf, "tester", ORG_ID, false).orElseThrow().status()).isEqualTo("STORED");
+        assertThat(jobs.artifacts(jobId)).extracting(JobRepository.Artifact::id).contains(oldPdf, newPdf);
+        assertThat(storage.files).hasSize(6);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void xmlArrivalDuringPdfStoragePreservesOriginalPdfLink(boolean sameStem) throws Exception {
+        String token = issue("tester");
+        String first = submitXml(token, recording(AnalysisType.REST), null);
+        storage.afterUpload = key -> {
+            if (!key.contains("/source-pdfs/")) return;
+            storage.afterUpload = null;
+            try { submitXml(token, recording(AnalysisType.STRESS), null, sameStem ? RECORDING_XML : RECORDING_XML.replace("115403", "125403")); }
+            catch (Exception e) { throw new RuntimeException(e); }
+        };
+        String pdfId = submitPdf(token, RECORDING_PDF, null);
+        var pdf = pdfRepository.find(pdfId, "tester", ORG_ID, false).orElseThrow();
+        assertThat(pdf.status()).isEqualTo("STORED");
+        assertThat(pdf.jobId()).isEqualTo(first);
+        assertThat(storage.files).hasSize(3);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = AnalysisType.class, names = {"REST", "STRESS"})
+    void finishedRecordingWaitsForOriginalPdfBeforeEnteringQueue(AnalysisType type) throws Exception {
+        String token = issue("tester");
+        String jobId = submitXml(token, recording(type), null);
+        String examId = jobs.find(jobId, "tester", ORG_ID, false).orElseThrow().examId();
+        assertThat(queueType(examId)).isNull();
+        worker.process(jobs.claimNext().orElseThrow());
+        assertThat(jobs.find(jobId, "tester", ORG_ID, false).orElseThrow().status()).isEqualTo("SUCCEEDED");
+        assertThat(jobs.artifacts(jobId)).anyMatch(a -> a.kind().equals("OUTPUT") && a.fileName().endsWith(".pdf"));
+        assertThat(queueType(examId)).isNull();
+        submitPdf(token, RECORDING_PDF, null);
+        assertThat(queueType(examId)).isEqualTo(type == AnalysisType.REST ? "Rest" : "Stress");
+        assertThat(queueTime(examId).toInstant()).isBetween(Instant.now().minusSeconds(30), Instant.now());
+    }
+
+    @Test void pdfFirstQueuesOnlyAfterEveryGeneratedArtifactIsCommitted() throws Exception {
+        String token = issue("tester");
+        String pdfId = submitPdf(token, RECORDING_PDF, null);
+        String examId = pdfRepository.find(pdfId, "tester", ORG_ID, false).orElseThrow().examId();
+        assertThat(queueType(examId)).isNull();
+        String jobId = submitXml(token, recording(AnalysisType.REST), null);
+        assertThat(pdfRepository.find(pdfId, "tester", ORG_ID, false).orElseThrow().status()).isEqualTo("STORED");
+        assertThat(queueType(examId)).isNull();
+        storage.afterUpload = key -> {
+            assertThat(queueType(examId)).isNull();
+            assertThat(jobs.artifacts(jobId)).allMatch(a -> a.kind().equals("INPUT"));
+        };
+        worker.process(jobs.claimNext().orElseThrow());
+        assertThat(queueType(examId)).isEqualTo("Rest");
+        assertThat(jobs.artifacts(jobId)).hasSize(6);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void laterStressQueuesSeparatelyAndDoesNotChangeEarlierRestNotification(boolean consumed) throws Exception {
+        String token = issue("tester");
+        String rest = submitXml(token, recording(AnalysisType.REST), null);
+        submitPdf(token, RECORDING_PDF, null);
+        worker.process(jobs.claimNext().orElseThrow());
+        String restExam = jobs.find(rest, "tester", ORG_ID, false).orElseThrow().examId();
+        var firstTime = queueTime(restExam);
+        if (consumed) db.update("DELETE FROM exam_queue WHERE exam_id = ?", restExam);
+        String name = RECORDING_XML.replace("115403", "114227");
+        String stress = submitXml(token, recording(AnalysisType.STRESS), null, name);
+        String stressExam = jobs.find(stress, "tester", ORG_ID, false).orElseThrow().examId();
+        worker.process(jobs.claimNext().orElseThrow());
+        assertThat(queueType(stressExam)).isNull();
+        submitPdf(token, name.replace(".xml", ".pdf"), null);
+        assertThat(queueType(stressExam)).isEqualTo("Stress");
+        assertThat(queueType(restExam)).isEqualTo(consumed ? null : "Rest");
+        if (!consumed) assertThat(queueTime(restExam)).isEqualTo(firstTime);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM exam_queue", Integer.class)).isEqualTo(consumed ? 1 : 2);
+    }
+
+    @Test void stressAndRestEachWaitForTheirOwnArtifacts() throws Exception {
+        String token = issue("tester");
+        String stress = submitXml(token, recording(AnalysisType.STRESS), null);
+        submitPdf(token, RECORDING_PDF, null);
+        worker.process(jobs.claimNext().orElseThrow());
+        String stressExam = jobs.find(stress, "tester", ORG_ID, false).orElseThrow().examId();
+        String name = RECORDING_XML.replace("115403", "114227");
+        String rest = submitXml(token, recording(AnalysisType.REST), null, name);
+        submitPdf(token, name.replace(".xml", ".pdf"), null);
+        String restExam = jobs.find(rest, "tester", ORG_ID, false).orElseThrow().examId();
+        assertThat(queueType(stressExam)).isEqualTo("Stress");
+        assertThat(queueType(restExam)).isNull();
+        worker.process(jobs.claimNext().orElseThrow());
+        assertThat(queueType(restExam)).isEqualTo("Rest");
+        assertThat(queueType(stressExam)).isEqualTo("Stress");
+    }
+
+    @Test void completedExamQueuesWhileAnotherRecordingIsStillQueued() throws Exception {
+        String token = issue("tester");
+        String rest = submitXml(token, recording(AnalysisType.REST), null);
+        submitPdf(token, RECORDING_PDF, null);
+        String name = RECORDING_XML.replace("115403", "114227");
+        String stress = submitXml(token, recording(AnalysisType.STRESS), null, name);
+        submitPdf(token, name.replace(".xml", ".pdf"), null);
+        String restExam = jobs.find(rest, "tester", ORG_ID, false).orElseThrow().examId();
+        String stressExam = jobs.find(stress, "tester", ORG_ID, false).orElseThrow().examId();
+        worker.process(jobs.claimNext().orElseThrow());
+        assertThat(queueType(restExam)).isEqualTo("Rest");
+        assertThat(queueType(stressExam)).isNull();
+        worker.process(jobs.claimNext().orElseThrow());
+        assertThat(queueType(stressExam)).isEqualTo("Stress");
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void sourcePdfRetryBlocksQueueUntilCosAndArtifactPersistenceSucceed(boolean databaseFailure) throws Exception {
+        String token = issue("tester");
+        String jobId = submitXml(token, recording(AnalysisType.REST), null);
+        worker.process(jobs.claimNext().orElseThrow());
+        String examId = jobs.find(jobId, "tester", ORG_ID, false).orElseThrow().examId();
+        if (databaseFailure) storage.invalidOutputUrlAfter = storage.files.size();
+        else storage.failAfter = storage.files.size();
+        String pdfId = submitPdf(token, RECORDING_PDF, null);
+        assertThat(pdfRepository.find(pdfId, "tester", ORG_ID, false).orElseThrow().status()).isEqualTo("RETRY");
+        assertThat(queueType(examId)).isNull();
+        storage.invalidOutputUrlAfter = Integer.MAX_VALUE;
+        storage.failAfter = Integer.MAX_VALUE;
+        db.update("UPDATE uploaded_pdf SET retry_at = NULL WHERE id = ?", pdfId);
+        pdfs.processReady();
+        assertThat(queueType(examId)).isEqualTo("Rest");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"analysis", "reports", "empty", "cos", "database"})
+    void failedGenerationOrStorageDoesNotQueueExam(String failure) throws Exception {
+        String token = issue("tester");
+        String jobId = submitXml(token, recording(AnalysisType.REST), null);
+        submitPdf(token, RECORDING_PDF, null);
+        switch (failure) {
+            case "analysis" -> analyzer.fail = true;
+            case "reports" -> analyzer.reportFailure = true;
+            case "empty" -> analyzer.emptyReport = true;
+            case "cos" -> storage.failAfter = 2;
+            case "database" -> storage.invalidOutputUrlAfter = 2;
+            default -> throw new IllegalArgumentException(failure);
+        }
+        worker.process(jobs.claimNext().orElseThrow());
+        assertThat(jobs.find(jobId, "tester", ORG_ID, false).orElseThrow().status()).isEqualTo("RETRY");
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM exam_queue", Integer.class)).isZero();
+        assertThat(jobs.artifacts(jobId)).extracting(JobRepository.Artifact::kind).containsOnly("INPUT");
+        assertThat(storage.files).hasSize(2); // Original XML and source PDF survive every kind of failure.
+        analyzer.fail = false;
+        analyzer.reportFailure = false;
+        analyzer.emptyReport = false;
+        storage.failAfter = Integer.MAX_VALUE;
+        storage.invalidOutputUrlAfter = Integer.MAX_VALUE;
+        retryDue(jobId);
+        worker.process(jobs.claimNext().orElseThrow());
+        assertThat(jobs.find(jobId, "tester", ORG_ID, false).orElseThrow().status()).isEqualTo("SUCCEEDED");
+        assertThat(jobs.find(jobId, "tester", ORG_ID, false).orElseThrow().attemptCount()).isEqualTo(2);
+        assertThat(queueType(jobs.find(jobId, "tester", ORG_ID, false).orElseThrow().examId())).isEqualTo("Rest");
+        assertThat(storage.files).hasSize(6);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM artifact_cleanup", Integer.class)).isZero();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"_bsp", ".pdf", ".xlsx"})
+    void incompleteGeneratedArtifactSetCannotQueueExam(String missingSuffix) throws Exception {
+        String token = issue("tester");
+        String jobId = submitXml(token, recording(AnalysisType.REST), null);
+        submitPdf(token, RECORDING_PDF, null);
+        analyzer.delegate = (type, xml, directory) -> {
+            var outputs = new ArrayList<Path>();
+            for (String suffix : List.of("_bsp", ".pdf", ".xlsx")) {
+                if (!suffix.equals(missingSuffix)) outputs.add(Files.writeString(xml.resolveSibling("result" + suffix), "result"));
+            }
+            return outputs;
+        };
+        worker.process(jobs.claimNext().orElseThrow());
+        assertThat(queueType(jobs.find(jobId, "tester", ORG_ID, false).orElseThrow().examId())).isNull();
+    }
+
+    @Test void unrelatedPendingPdfCannotBlockAnotherExam() throws Exception {
+        String token = issue("tester");
+        String rest = submitXml(token, recording(AnalysisType.REST), null);
+        submitPdf(token, RECORDING_PDF, null);
+        String name = RECORDING_XML.replace("115403", "114227");
+        String pending = submitPdf(token, name.replace(".xml", ".pdf"), null);
+        String restExam = jobs.find(rest, "tester", ORG_ID, false).orElseThrow().examId();
+        String pendingExam = pdfRepository.find(pending, "tester", ORG_ID, false).orElseThrow().examId();
+        worker.process(jobs.claimNext().orElseThrow());
+        assertThat(queueType(restExam)).isEqualTo("Rest");
+        assertThat(queueType(pendingExam)).isNull();
+        submitXml(token, recording(AnalysisType.STRESS), null, name);
+        worker.process(jobs.claimNext().orElseThrow());
+        assertThat(queueType(pendingExam)).isEqualTo("Stress");
+    }
+
+    @Test void consumedQueueIsNotRepopulatedByPollingOrAnotherXml() throws Exception {
+        String token = issue("tester");
+        String id = submitXml(token, recording(AnalysisType.REST), null);
+        submitPdf(token, RECORDING_PDF, null);
+        worker.process(jobs.claimNext().orElseThrow());
+        String examId = jobs.find(id, "tester", ORG_ID, false).orElseThrow().examId();
+        db.update("DELETE FROM exam_queue WHERE exam_id = ?", examId);
+        pdfs.processReady(); worker.tick();
+        String old = submitXml(token, recording(AnalysisType.REST), null, RECORDING_XML.replace("115403", "114227"));
+        assertThat(jobs.find(old, "tester", ORG_ID, false).orElseThrow().status()).isEqualTo("QUEUED");
+        assertThat(queueType(examId)).isNull();
+        assertThat(jobs.exams("tester", ORG_ID, false).stream().filter(e -> e.id().equals(examId)).findFirst().orElseThrow().completedAt()).isNotNull();
+    }
+
+    @Test void laterSameTypeExamQueuesOnlyAfterItsOwnSourcePdf() throws Exception {
+        String token = issue("tester");
+        String old = submitXml(token, recording(AnalysisType.REST), null);
+        String oldPdf = submitPdf(token, RECORDING_PDF, null);
+        worker.process(jobs.claimNext().orElseThrow());
+        String oldExam = jobs.find(old, "tester", ORG_ID, false).orElseThrow().examId();
+        db.update("DELETE FROM exam_queue WHERE exam_id = ?", oldExam);
+        String name = RECORDING_XML.replace("115403", "125403");
+        String later = submitXml(token, recording(AnalysisType.REST), null, name);
+        String laterExam = jobs.find(later, "tester", ORG_ID, false).orElseThrow().examId();
+        worker.process(jobs.claimNext().orElseThrow());
+        assertThat(pdfRepository.find(oldPdf, "tester", ORG_ID, false).orElseThrow().status()).isEqualTo("STORED");
+        assertThat(queueType(laterExam)).isNull();
+        submitPdf(token, name.replace(".xml", ".pdf"), null);
+        assertThat(queueType(laterExam)).isEqualTo("Rest");
+        assertThat(queueType(oldExam)).isNull();
+    }
+
+    @Test void queueInsertFailureRollsBackGeneratedArtifactsAndJobSuccess() throws Exception {
+        String token = issue("tester");
+        String jobId = submitXml(token, recording(AnalysisType.REST), null);
+        submitPdf(token, RECORDING_PDF, null);
+        db.execute("ALTER TABLE exam_queue ADD CONSTRAINT test_queue_failure CHECK (type = 'Stress')");
+        try {
+            worker.process(jobs.claimNext().orElseThrow());
+            assertThat(jobs.find(jobId, "tester", ORG_ID, false).orElseThrow().status()).isEqualTo("RETRY");
+            assertThat(jobs.artifacts(jobId)).hasSize(2).allMatch(a -> a.kind().equals("INPUT"));
+            assertThat(db.queryForObject("SELECT COUNT(*) FROM exam_queue", Integer.class)).isZero();
+            assertThat(storage.files).hasSize(2);
+        } finally {
+            db.execute("ALTER TABLE exam_queue DROP CONSTRAINT test_queue_failure");
+        }
+    }
+
+    @Test void queueInsertFailureRollsBackSourcePdfAndRetriesWithoutLosingFile() throws Exception {
+        String token = issue("tester");
+        String jobId = submitXml(token, recording(AnalysisType.REST), null);
+        worker.process(jobs.claimNext().orElseThrow());
+        String examId = jobs.find(jobId, "tester", ORG_ID, false).orElseThrow().examId();
+        db.execute("ALTER TABLE exam_queue ADD CONSTRAINT test_queue_failure CHECK (type = 'Stress')");
+        String pdfId;
+        try {
+            pdfId = submitPdf(token, RECORDING_PDF, null);
+            assertThat(pdfRepository.find(pdfId, "tester", ORG_ID, false).orElseThrow().status()).isEqualTo("RETRY");
+            assertThat(jobs.artifacts(jobId)).hasSize(5);
+            assertThat(pdfPath(pdfId, RECORDING_PDF)).exists();
+            assertThat(queueType(examId)).isNull();
+        } finally {
+            db.execute("ALTER TABLE exam_queue DROP CONSTRAINT test_queue_failure");
+        }
+        db.update("UPDATE uploaded_pdf SET retry_at = NULL WHERE id = ?", pdfId);
+        pdfs.processReady();
+        assertThat(queueType(examId)).isEqualTo("Rest");
+    }
+
+    private String queueType(String examId) {
+        return db.queryForList("SELECT type FROM exam_queue WHERE exam_id = ?", String.class, examId)
+                .stream().findFirst().orElse(null);
+    }
+
+    private java.sql.Timestamp queueTime(String examId) {
+        return db.queryForObject("SELECT entered_at FROM exam_queue WHERE exam_id = ?", java.sql.Timestamp.class, examId);
+    }
+
+    private MockMultipartFile pdfFile(String name) {
+        return new MockMultipartFile("file", name, "application/pdf", "%PDF-1.7\nsource PDF\n%%EOF".getBytes(StandardCharsets.US_ASCII));
+    }
+
+    private String submitPdf(String token, String name, String examId) throws Exception {
+        var request = multipart("/api/pdfs").file(pdfFile(name)).header("Authorization", "Bearer " + token);
+        if (examId != null) request.param("examId", examId);
+        String body = http.perform(request).andExpect(status().isAccepted()).andReturn().getResponse().getContentAsString();
+        return JsonPath.read(body, "$.id");
+    }
+
+    private Path pdfPath(String id, String name) { return properties.workDirectory().resolve("pending-pdfs").resolve(id).resolve(name); }
+    private String submit(String token, AnalysisType type, String requested) throws Exception {
+        byte[] zip;
+        try (var bytes = new ByteArrayOutputStream(); var archive = new ZipOutputStream(bytes)) {
+            archive.putNextEntry(new ZipEntry(RECORDING_XML));
+            String xml = type == AnalysisType.STRESS ? "<r><rectype>EXERCISE_ECG</rectype></r>" : "<r><effectiveTime><exerciseTime value=\"0 0\"/></effectiveTime></r>";
+            archive.write(xml.getBytes(StandardCharsets.UTF_8));
+            archive.closeEntry();
+            archive.finish();
+            zip = bytes.toByteArray();
+        }
+        String body = http.perform(multipart("/api/jobs").file(new MockMultipartFile("file", "recording.zip", "application/zip", zip))
+                .param("type", requested).header("Authorization", "Bearer " + token))
+                .andExpect(status().isAccepted()).andReturn().getResponse().getContentAsString();
+        return JsonPath.read(body, "$.job.id");
+    }
+    private String submitXml(String token, String xml, String examId) throws Exception {
+        return submitXml(token, xml, examId, RECORDING_XML);
+    }
+    private String submitXml(String token, String xml, String examId, String xmlName) throws Exception {
+        byte[] zip;
+        try (var bytes = new ByteArrayOutputStream(); var archive = new ZipOutputStream(bytes)) {
+            archive.putNextEntry(new ZipEntry(xmlName));
+            archive.write(xml.getBytes(StandardCharsets.UTF_8));
+            archive.closeEntry();
+            archive.finish();
+            zip = bytes.toByteArray();
+        }
+        var request = multipart("/api/jobs").file(new MockMultipartFile("file", "recording.zip", "application/zip", zip))
+                .header("Authorization", "Bearer " + token);
+        if (examId != null) request.param("examId", examId);
+        String body = http.perform(request).andExpect(status().isAccepted())
+                .andReturn().getResponse().getContentAsString();
+        return JsonPath.read(body, "$.job.id");
+    }
+    private int submitXmlStatus(String token, String xml, String examId) throws Exception {
+        return submitXmlStatus(token, xml, examId, null, RECORDING_XML);
+    }
+    private int submitXmlStatus(String token, String xml, String examId, String orgId) throws Exception {
+        return submitXmlStatus(token, xml, examId, orgId, RECORDING_XML);
+    }
+    private int submitXmlStatus(String token, String xml, String examId, String orgId, String xmlName) throws Exception {
+        byte[] zip;
+        try (var bytes = new ByteArrayOutputStream(); var archive = new ZipOutputStream(bytes)) {
+            archive.putNextEntry(new ZipEntry(xmlName));
+            archive.write(xml.getBytes(StandardCharsets.UTF_8));
+            archive.closeEntry();
+            archive.finish();
+            zip = bytes.toByteArray();
+        }
+        var request = multipart("/api/jobs")
+                .file(new MockMultipartFile("file", "recording.zip", "application/zip", zip))
+                .header("Authorization", "Bearer " + token);
+        if (examId != null) request.param("examId", examId);
+        if (orgId != null) request.param("orgId", orgId);
+        return http.perform(request)
+                .andReturn().getResponse().getStatus();
+    }
+    @TestConfiguration
+    static class Fakes {
+        @Bean TestStorage storage() { return new TestStorage(); }
+        @Bean TestAnalyzer analyzer() { return new TestAnalyzer(); }
+    }
+    static class TestAnalyzer implements Analyzer {
+        AnalysisType type;
+        boolean fail;
+        boolean reportFailure;
+        boolean emptyReport;
+        Analyzer delegate;
+        public List<Path> analyze(AnalysisType type, Path xml, Path directory) throws Exception {
+            this.type = type;
+            if (fail) throw new AnalyzerException("The analyzer license is unavailable.");
+            if (delegate != null) return delegate.analyze(type, xml, directory);
+            String stem = xml.getFileName().toString().replaceFirst("(?i)\\.xml$", "");
+            Path bsp = xml.resolveSibling(stem + "_bsp");
+            Files.writeString(bsp, "<result/>");
+            if (reportFailure) throw new AnalyzerException("Report generation failed.");
+            String reportStem = stem + (type == AnalysisType.STRESS ? "-S" : "-R");
+            Path pdf = xml.resolveSibling(reportStem + ".pdf");
+            Path excel = xml.resolveSibling(reportStem + ".xlsx");
+            Files.writeString(pdf, "%PDF-1.7");
+            Files.writeString(excel, emptyReport ? "" : "workbook");
+            List<Path> outputs = new ArrayList<>(List.of(bsp, pdf, excel));
+            if (type == AnalysisType.REST) {
+                Path vis = xml.resolveSibling(stem + "_vis.xml");
+                Files.writeString(vis, "<visualization/>");
+                outputs.add(vis);
+            }
+            return outputs;
+        }
+    }
+    static class TestStorage implements ObjectStore {
+        final Map<String, byte[]> files = new ConcurrentHashMap<>();
+        int failAfter = Integer.MAX_VALUE;
+        int invalidOutputUrlAfter = Integer.MAX_VALUE;
+        boolean failDelete;
+        java.util.function.Consumer<String> afterUpload;
+        public String upload(String key, Path file) {
+            if (files.size() >= failAfter) throw new IllegalStateException("Simulated COS outage");
+            try { files.put(key, Files.readAllBytes(file)); }
+            catch (IOException e) { throw new UncheckedIOException(e); }
+            if (afterUpload != null) afterUpload.accept(key);
+            if (files.size() > invalidOutputUrlAfter) return "https://test.cos.example/" + "x".repeat(2050);
+            return "https://test.cos.example/" + key;
+        }
+        public URI downloadUrl(String key) { return URI.create("https://test.cos.example/" + key + "?signature=test"); }
+        public void delete(String key) {
+            if (failDelete) throw new IllegalStateException("Simulated COS deletion outage");
+            files.remove(key);
+        }
+    }
+}

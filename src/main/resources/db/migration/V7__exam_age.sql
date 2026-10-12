@@ -1,0 +1,1 @@
+ALTER TABLE exam ADD COLUMN age_years SMALLINT NULL;
