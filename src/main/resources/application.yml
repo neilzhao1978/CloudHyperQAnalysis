@@ -41,3 +41,12 @@ app:
     secret-key: ${COS_SECRET_KEY:}
     prefix: ${COS_PREFIX:workflow}
     download-lifetime: 10m
+  delivery:
+    # Blank disables delivery; finished exams then stay in exam_queue for another consumer.
+    endpoint: ${DELIVERY_ENDPOINT:}
+    token: ${DELIVERY_TOKEN:}
+    poll-interval: 5s
+    request-timeout: 30s
+    retry-delay: 30s
+    max-retry-delay: 30m
+    download-lifetime: 24h

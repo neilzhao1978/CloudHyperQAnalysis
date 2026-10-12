@@ -17,7 +17,7 @@ class PackageValidationTest {
     @TempDir Path temp;
     private ZipExtractor extractor(long limit) {
         return new ZipExtractor(new AppProperties(null, Duration.ofHours(8), temp, Duration.ofMinutes(10),
-                limit, 100, 10, false, temp, temp, null));
+                limit, 100, 10, false, temp, temp, null, null));
     }
     private Path archive(Map<String, String> files, Charset charset) throws Exception {
         Path zip = temp.resolve("upload.zip");

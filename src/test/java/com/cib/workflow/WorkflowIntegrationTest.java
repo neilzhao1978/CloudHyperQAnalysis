@@ -1,11 +1,15 @@
 package com.cib.workflow;
 
+import com.cib.workflow.delivery.ExamDeliveryWorker;
 import com.cib.workflow.jobs.*;
 import com.cib.workflow.storage.ObjectStore;
 import com.jayway.jsonpath.JsonPath;
+import com.sun.net.httpserver.HttpServer;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -15,6 +19,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.Executors;
+import java.util.function.Function;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import org.junit.jupiter.api.BeforeEach;
@@ -36,6 +43,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import static org.assertj.core.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -50,6 +59,7 @@ class WorkflowIntegrationTest {
     private static final String OTHER_ORG_ID = "00000000-0000-0000-0000-000000000002";
     private static final String RECORDING_XML = "郭四姣-20260930-115403-51岁-女.xml";
     private static final String RECORDING_PDF = "郭四姣-20260930-115403-51岁-女.pdf";
+    private static final Receiver receiver = Receiver.start();
     @Autowired MockMvc http;
     @Autowired JdbcTemplate db;
     @Autowired JobRepository jobs;
@@ -61,12 +71,22 @@ class WorkflowIntegrationTest {
     @Autowired TestStorage storage;
     @Autowired AppProperties properties;
     @Autowired com.cib.workflow.auth.AuthService auth;
+    @Autowired ExamDeliveryWorker delivery;
     @TempDir Path temp;
+
+    // The worker is disabled in tests, so deliveries run only when a test calls deliverDue().
+    @DynamicPropertySource
+    static void deliveryEndpoint(DynamicPropertyRegistry registry) {
+        registry.add("app.delivery.endpoint", () -> receiver.url() + "/exams?key=query-secret");
+        registry.add("app.delivery.token", () -> "delivery-secret");
+        registry.add("app.delivery.request-timeout", () -> "1s");
+    }
 
     @BeforeEach void clear() {
         // Each test starts with an independent login budget, just like its database fixtures.
         ((java.util.Deque<?>) org.springframework.test.util.ReflectionTestUtils.getField(auth, "attempts")).clear();
         db.update("DELETE FROM exam_queue");
+        db.update("DELETE FROM exam_delivery");
         db.update("DELETE FROM artifact_cleanup");
         db.update("DELETE FROM exam_artifact");
         db.update("DELETE FROM uploaded_pdf");
@@ -87,6 +107,8 @@ class WorkflowIntegrationTest {
         storage.invalidOutputUrlAfter = Integer.MAX_VALUE;
         storage.failDelete = false;
         storage.afterUpload = null;
+        receiver.requests.clear();
+        receiver.reply = Reply::ok;
     }
     private String login() throws Exception {
         String body = http.perform(post("/api/auth/token").contentType(MediaType.APPLICATION_JSON)
@@ -867,7 +889,7 @@ class WorkflowIntegrationTest {
         Path reportExecutable = Files.writeString(bin.resolve(type == AnalysisType.STRESS ? "HyperQReportCli.exe" : "HyperQReportRestCli.exe"), "fixture");
         AppProperties nativeConfig = new AppProperties(properties.bootstrap(), properties.tokenLifetime(), properties.workDirectory(),
                 properties.processTimeout(), properties.maxExpandedBytes(), properties.maxZipEntries(), properties.maxPendingJobs(),
-                false, executable, executable, properties.cos());
+                false, executable, executable, properties.cos(), properties.delivery());
         List<String> stages = new ArrayList<>();
         var elapsedNanos = new java.util.concurrent.atomic.AtomicLong();
         analyzer.delegate = new NativeAnalyzer(nativeConfig, new ProcessRunner() {
@@ -1453,6 +1475,244 @@ class WorkflowIntegrationTest {
         assertThat(queueType(examId)).isEqualTo("Rest");
     }
 
+    @Test void deliversFinishedExamWithAllItsDataAndConsumesItsQueueEntry() throws Exception {
+        String token = issue("tester");
+        String job = submitXml(token, recording(AnalysisType.REST), null);
+        String pdf = submitPdf(token, RECORDING_PDF, null);
+        String exam = jobs.find(job, "tester", ORG_ID, false).orElseThrow().examId();
+        assertThat(delivery.deliverDue()).isZero();
+        worker.process(jobs.claimNext().orElseThrow());
+        assertThat(queueType(exam)).isEqualTo("Rest");
+
+        assertThat(delivery.deliverDue()).isEqualTo(1);
+        assertThat(queueType(exam)).isNull();
+        assertThat(receiver.requests).hasSize(1);
+        var sent = receiver.requests.getFirst();
+        assertThat(sent.path()).isEqualTo("/exams");
+        assertThat(sent.query()).isEqualTo("key=query-secret");
+        assertThat(sent.authorization()).isEqualTo("Bearer delivery-secret");
+        assertThat(sent.contentType()).startsWith("application/json");
+        var row = deliveryRow(exam);
+        assertThat(row.get("status")).isEqualTo("DELIVERED");
+        assertThat(row.get("attempt_count")).isEqualTo(1);
+        assertThat(row.get("http_status")).isEqualTo(200);
+        assertThat(row.get("delivered_at")).isNotNull();
+        assertThat(row.get("error_message")).isNull();
+
+        String body = sent.body();
+        assertThat((Integer) JsonPath.read(body, "$.schemaVersion")).isEqualTo(1);
+        assertThat((String) JsonPath.read(body, "$.deliveryId")).isEqualTo(row.get("id"));
+        assertThat((Integer) JsonPath.read(body, "$.attempt")).isEqualTo(1);
+        assertThat((String) JsonPath.read(body, "$.queuedAt")).isNotBlank();
+        assertThat((String) JsonPath.read(body, "$.exam.id")).isEqualTo(exam);
+        assertThat((String) JsonPath.read(body, "$.exam.type")).isEqualTo("Rest");
+        assertThat((String) JsonPath.read(body, "$.exam.recordingStem")).isEqualTo(RECORDING_XML.replace(".xml", ""));
+        assertThat((String) JsonPath.read(body, "$.exam.patientName")).isEqualTo("郭四姣");
+        assertThat((Integer) JsonPath.read(body, "$.exam.ageYears")).isEqualTo(51);
+        assertThat((String) JsonPath.read(body, "$.exam.sex")).isEqualTo("F");
+        assertThat((String) JsonPath.read(body, "$.exam.examTime")).isEqualTo("2026-09-30T11:54:03");
+        assertThat(body).contains("\"patientId\":null", "\"birthDate\":null");
+        assertThat((String) JsonPath.read(body, "$.exam.completedAt")).isNotBlank();
+        assertThat((String) JsonPath.read(body, "$.exam.organization.id")).isEqualTo(ORG_ID);
+        assertThat((String) JsonPath.read(body, "$.exam.organization.name")).isEqualTo("Test Organization");
+        assertThat((String) JsonPath.read(body, "$.recording.id")).isEqualTo(job);
+        assertThat((String) JsonPath.read(body, "$.recording.analysisType")).isEqualTo("REST");
+        assertThat((String) JsonPath.read(body, "$.recording.status")).isEqualTo("SUCCEEDED");
+        assertThat((String) JsonPath.read(body, "$.recording.uploadedBy")).isEqualTo("tester");
+        assertThat(JsonPath.<List<String>>read(body, "$.artifacts[*].role")).containsExactlyInAnyOrder(
+                "RECORDING_XML", "SOURCE_PDF", "ANALYSIS_RESULT", "REPORT_PDF", "REPORT_EXCEL", "REST_VISUALIZATION");
+        assertThat(JsonPath.<List<String>>read(body, "$.artifacts[*].objectKey"))
+                .containsExactlyInAnyOrderElementsOf(jobs.artifacts(job).stream().map(JobRepository.Artifact::objectKey).toList());
+        assertThat(JsonPath.<List<String>>read(body, "$.artifacts[*].downloadUrl"))
+                .allMatch(url -> url.startsWith("https://test.cos.example/") && url.endsWith("&lifetime=86400"));
+        assertThat(JsonPath.<List<String>>read(body, "$.artifacts[*].downloadUrlExpiresAt")).allMatch(time -> !time.isBlank());
+        assertThat(JsonPath.<List<String>>read(body, "$.artifacts[?(@.role == 'SOURCE_PDF')].id")).containsExactly(pdf);
+        assertThat(JsonPath.<List<String>>read(body, "$.artifacts[?(@.role == 'SOURCE_PDF')].uploadedBy")).containsExactly("tester");
+
+        assertThat(delivery.deliverDue()).isZero();
+        assertThat(receiver.requests).hasSize(1);
+        String recent = http.perform(get("/api/exams/recent").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat((String) JsonPath.read(recent, "$[0].delivery.status")).isEqualTo("DELIVERED");
+        assertThat((Integer) JsonPath.read(recent, "$[0].delivery.attemptCount")).isEqualTo(1);
+        String overview = http.perform(get("/api/deliveries").header("Authorization", "Bearer " + login()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat((Boolean) JsonPath.read(overview, "$.enabled")).isTrue();
+        assertThat((String) JsonPath.read(overview, "$.endpoint")).isEqualTo(receiver.url() + "/exams");
+        assertThat((Integer) JsonPath.read(overview, "$.waiting")).isZero();
+        assertThat((Integer) JsonPath.read(overview, "$.retrying")).isZero();
+        assertThat((String) JsonPath.read(overview, "$.recent[0].examId")).isEqualTo(exam);
+        assertThat((String) JsonPath.read(overview, "$.recent[0].patientName")).isEqualTo("郭四姣");
+        assertThat((String) JsonPath.read(overview, "$.recent[0].delivery.status")).isEqualTo("DELIVERED");
+        http.perform(get("/api/deliveries").header("Authorization", "Bearer " + token)).andExpect(status().isForbidden());
+        http.perform(get("/api/deliveries")).andExpect(status().isUnauthorized());
+    }
+
+    @Test void unacknowledgedDeliveriesStayQueuedAndRetryWithBackoffUnderOneDeliveryId() throws Exception {
+        String token = issue("tester");
+        String exam = finishedExam(token);
+        String overview = http.perform(get("/api/deliveries").header("Authorization", "Bearer " + login()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat((Integer) JsonPath.read(overview, "$.waiting")).isEqualTo(1);
+        assertThat((String) JsonPath.read(overview, "$.recent[0].delivery.status")).isEqualTo("WAITING");
+
+        receiver.reply = request -> new Reply(503, Reply.ok(request).body());
+        Instant before = Instant.now();
+        assertThat(delivery.deliverDue()).isZero();
+        assertFailedDelivery(exam, 1, 503, "The delivery endpoint replied with an error status.");
+        assertThat(((java.sql.Timestamp) deliveryRow(exam).get("next_attempt_at")).toInstant())
+                .isBetween(before.plusSeconds(30), Instant.now().plusSeconds(30));
+        assertThat(delivery.deliverDue()).isZero();
+        assertThat(receiver.requests).hasSize(1);
+        String recent = http.perform(get("/api/exams/recent").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat((String) JsonPath.read(recent, "$[0].delivery.status")).isEqualTo("RETRY");
+        assertThat((Integer) JsonPath.read(recent, "$[0].delivery.httpStatus")).isEqualTo(503);
+        overview = http.perform(get("/api/deliveries").header("Authorization", "Bearer " + login()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat((Integer) JsonPath.read(overview, "$.waiting")).isZero();
+        assertThat((Integer) JsonPath.read(overview, "$.retrying")).isEqualTo(1);
+
+        record Case(Function<Received, Reply> reply, String message) { }
+        var cases = List.of(
+                new Case(request -> new Reply(200, "{\"status\":\"ERROR\",\"message\":\"Unknown patient\"}"),
+                        "The delivery endpoint rejected the exam: Unknown patient"),
+                new Case(request -> new Reply(200, "{\"status\":\"OK\",\"examId\":\"another-exam\"}"),
+                        "The delivery endpoint acknowledged a different exam."),
+                new Case(request -> new Reply(200, "OK"), "The delivery endpoint reply is not a JSON object."),
+                new Case(request -> new Reply(200, "{\"status\":\"ok\",\"examId\":\"" + request.examId() + "\"}"),
+                        "The delivery endpoint did not reply with status OK."),
+                new Case(request -> {
+                    try { Thread.sleep(2000); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+                    return Reply.ok(request);
+                }, "The delivery endpoint did not reply in time."));
+        for (int i = 0; i < cases.size(); i++) {
+            deliveryDue(exam);
+            receiver.reply = cases.get(i).reply();
+            before = Instant.now();
+            assertThat(delivery.deliverDue()).isZero();
+            assertFailedDelivery(exam, i + 2, i < 4 ? 200 : null, cases.get(i).message());
+            if (i == 0) assertThat(((java.sql.Timestamp) deliveryRow(exam).get("next_attempt_at")).toInstant())
+                    .isBetween(before.plusSeconds(60), Instant.now().plusSeconds(60));
+        }
+
+        deliveryDue(exam);
+        receiver.reply = Reply::ok;
+        assertThat(delivery.deliverDue()).isEqualTo(1);
+        assertThat(queueType(exam)).isNull();
+        var row = deliveryRow(exam);
+        assertThat(row.get("status")).isEqualTo("DELIVERED");
+        assertThat(row.get("attempt_count")).isEqualTo(7);
+        assertThat(receiver.requests).hasSize(7);
+        assertThat(receiver.requests).extracting(request -> (String) JsonPath.read(request.body(), "$.deliveryId"))
+                .containsOnly((String) row.get("id"));
+        assertThat(receiver.requests).extracting(request -> (Integer) JsonPath.read(request.body(), "$.attempt"))
+                .containsExactly(1, 2, 3, 4, 5, 6, 7);
+    }
+
+    @Test void notificationRequeuedWhileSendingStaysQueuedForItsOwnDelivery() throws Exception {
+        String token = issue("tester");
+        String exam = finishedExam(token);
+        // Another source PDF finishes storage while the endpoint is still handling the first delivery.
+        receiver.reply = request -> {
+            try { submitPdf(token, RECORDING_PDF, null); }
+            catch (Exception e) { throw new IllegalStateException(e); }
+            return Reply.ok(request);
+        };
+        assertThat(delivery.deliverDue()).isEqualTo(1);
+        assertThat(queueType(exam)).isEqualTo("Rest");
+        receiver.reply = Reply::ok;
+        assertThat(delivery.deliverDue()).isEqualTo(1);
+        assertThat(queueType(exam)).isNull();
+        assertThat(db.queryForList("SELECT status FROM exam_delivery WHERE exam_id = ?", String.class, exam))
+                .containsExactly("DELIVERED", "DELIVERED");
+        assertThat(receiver.requests).hasSize(2);
+        var deliveryIds = receiver.requests.stream().map(request -> (String) JsonPath.read(request.body(), "$.deliveryId")).toList();
+        assertThat(deliveryIds.get(0)).isNotEqualTo(deliveryIds.get(1));
+        assertThat(JsonPath.<List<String>>read(receiver.requests.get(1).body(), "$.artifacts[?(@.role == 'SOURCE_PDF')].id")).hasSize(2);
+        assertThat(JsonPath.<List<String>>read(receiver.requests.get(0).body(), "$.artifacts[?(@.role == 'SOURCE_PDF')].id")).hasSize(1);
+    }
+
+    @Test void notificationWithdrawnBeforeDeliveryIsNotSentUntilTheExamFinishesAgain() throws Exception {
+        String token = issue("tester");
+        String exam = finishedExam(token);
+        receiver.reply = request -> new Reply(500, "");
+        assertThat(delivery.deliverDue()).isZero();
+        storage.failAfter = storage.files.size();
+        String pending = submitPdf(token, RECORDING_PDF, null);
+        assertThat(queueType(exam)).isNull();
+        assertThat(recentDeliveryStatus(token)).isEqualTo("WITHDRAWN");
+        deliveryDue(exam);
+        receiver.reply = Reply::ok;
+        assertThat(delivery.deliverDue()).isZero();
+        assertThat(receiver.requests).hasSize(1);
+
+        storage.failAfter = Integer.MAX_VALUE;
+        db.update("UPDATE uploaded_pdf SET retry_at = NULL WHERE id = ?", pending);
+        pdfs.processReady();
+        assertThat(queueType(exam)).isEqualTo("Rest");
+        assertThat(recentDeliveryStatus(token)).isEqualTo("WAITING");
+        assertThat(delivery.deliverDue()).isEqualTo(1);
+        assertThat(recentDeliveryStatus(token)).isEqualTo("DELIVERED");
+        assertThat(db.queryForList("SELECT status FROM exam_delivery WHERE exam_id = ? ORDER BY queued_at", String.class, exam))
+                .containsExactly("RETRY", "DELIVERED");
+    }
+
+    @Test void databaseFailureForOneExamDoesNotBlockLaterDeliveries() throws Exception {
+        String token = issue("tester");
+        String first = finishedExam(token);
+        String name = RECORDING_XML.replace("115403", "114227");
+        String job = submitXml(token, recording(AnalysisType.REST), null, name);
+        submitPdf(token, name.replace(".xml", ".pdf"), null);
+        worker.process(jobs.claimNext().orElseThrow());
+        String second = jobs.find(job, "tester", ORG_ID, false).orElseThrow().examId();
+        db.execute("ALTER TABLE exam_delivery ADD CONSTRAINT test_delivery_failure CHECK (exam_id <> '" + first + "')");
+        try {
+            assertThat(delivery.deliverDue()).isEqualTo(1);
+            assertThat(queueType(first)).isEqualTo("Rest");
+            assertThat(queueType(second)).isNull();
+        } finally {
+            db.execute("ALTER TABLE exam_delivery DROP CONSTRAINT test_delivery_failure");
+        }
+        assertThat(delivery.deliverDue()).isEqualTo(1);
+        assertThat(queueType(first)).isNull();
+        assertThat(receiver.requests).extracting(Received::examId).containsExactly(second, first);
+    }
+
+    private String finishedExam(String token) throws Exception {
+        String job = submitXml(token, recording(AnalysisType.REST), null);
+        submitPdf(token, RECORDING_PDF, null);
+        worker.process(jobs.claimNext().orElseThrow());
+        String exam = jobs.find(job, "tester", ORG_ID, false).orElseThrow().examId();
+        assertThat(queueType(exam)).isEqualTo("Rest");
+        return exam;
+    }
+
+    private Map<String, Object> deliveryRow(String examId) {
+        return db.queryForList("SELECT * FROM exam_delivery WHERE exam_id = ? ORDER BY queued_at DESC", examId).getFirst();
+    }
+
+    private void deliveryDue(String examId) {
+        db.update("UPDATE exam_delivery SET next_attempt_at = ? WHERE exam_id = ? AND status = 'RETRY'",
+                java.sql.Timestamp.from(Instant.now().minusSeconds(1)), examId);
+    }
+
+    private void assertFailedDelivery(String examId, int attempts, Integer httpStatus, String message) {
+        var row = deliveryRow(examId);
+        assertThat(row.get("status")).isEqualTo("RETRY");
+        assertThat(row.get("attempt_count")).isEqualTo(attempts);
+        assertThat(row.get("http_status")).isEqualTo(httpStatus);
+        assertThat(row.get("error_message")).isEqualTo(message);
+        assertThat(row.get("delivered_at")).isNull();
+        assertThat(queueType(examId)).isEqualTo("Rest");
+    }
+
+    private String recentDeliveryStatus(String token) throws Exception {
+        String recent = http.perform(get("/api/exams/recent").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        return JsonPath.read(recent, "$[0].delivery.status");
+    }
+
     private String queueType(String examId) {
         return db.queryForList("SELECT type FROM exam_queue WHERE exam_id = ?", String.class, examId)
                 .stream().findFirst().orElse(null);
@@ -1531,6 +1791,51 @@ class WorkflowIntegrationTest {
         return http.perform(request)
                 .andReturn().getResponse().getStatus();
     }
+    record Received(String path, String query, String authorization, String contentType, String body) {
+        String examId() { return JsonPath.read(body, "$.exam.id"); }
+    }
+    record Reply(int status, String body) {
+        static Reply ok(Received request) {
+            return new Reply(200, "{\"status\":\"OK\",\"examId\":\"" + request.examId() + "\"}");
+        }
+    }
+    // A real HTTP endpoint on loopback, so tests cover serialization, headers, timeouts, and reply parsing.
+    static class Receiver {
+        final List<Received> requests = new CopyOnWriteArrayList<>();
+        volatile Function<Received, Reply> reply = Reply::ok;
+        private HttpServer server;
+
+        static Receiver start() {
+            var receiver = new Receiver();
+            try { receiver.server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0); }
+            catch (IOException e) { throw new UncheckedIOException(e); }
+            receiver.server.createContext("/", exchange -> {
+                try (exchange) {
+                    var request = new Received(exchange.getRequestURI().getPath(), exchange.getRequestURI().getQuery(),
+                            exchange.getRequestHeaders().getFirst("Authorization"),
+                            exchange.getRequestHeaders().getFirst("Content-Type"),
+                            new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+                    receiver.requests.add(request);
+                    Reply reply = receiver.reply.apply(request);
+                    byte[] body = reply.body().getBytes(StandardCharsets.UTF_8);
+                    exchange.getResponseHeaders().set("Content-Type", "application/json");
+                    exchange.sendResponseHeaders(reply.status(), body.length == 0 ? -1 : body.length);
+                    if (body.length > 0) exchange.getResponseBody().write(body);
+                } catch (IOException ignored) {
+                    // The client gave up first, as in the timeout test.
+                }
+            });
+            receiver.server.setExecutor(Executors.newCachedThreadPool(task -> {
+                Thread thread = new Thread(task, "test-delivery-endpoint");
+                thread.setDaemon(true);
+                return thread;
+            }));
+            receiver.server.start();
+            return receiver;
+        }
+
+        String url() { return "http://127.0.0.1:" + server.getAddress().getPort(); }
+    }
     @TestConfiguration
     static class Fakes {
         @Bean TestStorage storage() { return new TestStorage(); }
@@ -1579,6 +1884,9 @@ class WorkflowIntegrationTest {
             return "https://test.cos.example/" + key;
         }
         public URI downloadUrl(String key) { return URI.create("https://test.cos.example/" + key + "?signature=test"); }
+        public URI downloadUrl(String key, java.time.Duration lifetime) {
+            return URI.create("https://test.cos.example/" + key + "?signature=test&lifetime=" + lifetime.toSeconds());
+        }
         public void delete(String key) {
             if (failDelete) throw new IllegalStateException("Simulated COS deletion outage");
             files.remove(key);

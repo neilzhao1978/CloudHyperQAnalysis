@@ -3,6 +3,7 @@ package com.cib.workflow.jobs;
 import com.cib.workflow.ApiException;
 import com.cib.workflow.AppProperties;
 import com.cib.workflow.auth.AuthService.Identity;
+import com.cib.workflow.delivery.ExamDeliveryRepository;
 import com.cib.workflow.storage.ObjectStore;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -28,13 +29,15 @@ public class JobService {
     private final ArtifactCleanup cleanup;
     private final PdfService pdfs;
     private final ExamUploadAccess access;
+    private final ExamDeliveryRepository deliveries;
     public JobService(JobRepository jobs, AppProperties properties, ObjectStore storage,
                       ZipExtractor zip, ExamMetadataParser metadataParser, RecordingInspector inspector,
-                      ArtifactCleanup cleanup, PdfService pdfs, ExamUploadAccess access) {
+                      ArtifactCleanup cleanup, PdfService pdfs, ExamUploadAccess access,
+                      ExamDeliveryRepository deliveries) {
         this.jobs = jobs; this.properties = properties; this.storage = storage;
         this.zip = zip; this.metadataParser = metadataParser; this.inspector = inspector;
         this.cleanup = cleanup;
-        this.pdfs = pdfs; this.access = access;
+        this.pdfs = pdfs; this.access = access; this.deliveries = deliveries;
     }
 
     public synchronized JobView submit(Identity user, AnalysisType type, String examId, String requestedOrgId,
@@ -127,7 +130,9 @@ public class JobService {
         var grouped = recordings.stream().collect(Collectors.groupingBy(JobRepository.Job::examId,
                 Collectors.mapping(job -> view(job, artifacts.getOrDefault(job.id(), List.of()), accessiblePdfs::contains),
                         Collectors.toList())));
-        return recent.stream().map(exam -> new ExamView(exam, grouped.getOrDefault(exam.id(), List.of()))).toList();
+        var delivery = deliveries.states(recent.stream().map(JobRepository.Exam::id).toList());
+        return recent.stream().map(exam -> new ExamView(exam, grouped.getOrDefault(exam.id(), List.of()),
+                delivery.get(exam.id()))).toList();
     }
 
     public JobView get(String id, Identity user) {
@@ -169,5 +174,6 @@ public class JobService {
     }
     public record JobView(JobRepository.Job job, List<JobRepository.Artifact> inputs,
                           List<JobRepository.Artifact> outputs) { }
-    public record ExamView(JobRepository.Exam exam, List<JobView> recordings) { }
+    public record ExamView(JobRepository.Exam exam, List<JobView> recordings,
+                           ExamDeliveryRepository.DeliveryState delivery) { }
 }

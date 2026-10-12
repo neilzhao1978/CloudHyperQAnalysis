@@ -45,6 +45,13 @@ Example DB_URL:
 jdbc:mysql://db-server:3306/workflow_api?connectionTimeZone=UTC
 Changing ADMIN_PASSWORD does not reset an administrator already in the database.
 
+EXAM DELIVERY
+Optional. Set DELIVERY_ENDPOINT to an http or https URL to POST each finished
+exam as JSON to another system; DELIVERY_TOKEN, if set, is sent as a Bearer
+token. The endpoint must reply {"status":"OK","examId":"<exam id>"} before the
+exam leaves the queue; other replies are retried automatically. Use HTTPS outside
+a trusted network. Leave DELIVERY_ENDPOINT empty to keep delivery off.
+
 DATA AND UPGRADES
 WORK_DIRECTORY defaults to ./data and holds pending recordings/source PDFs.
 Keep that directory and the database across restarts/upgrades. To upgrade, extract

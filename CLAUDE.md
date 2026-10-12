@@ -25,9 +25,11 @@ On Windows: `./scripts/maven.ps1 -B -ntp verify` and `./scripts/start.ps1`. Rele
 
 There is no linter or formatter configured.
 
+In a Linux container without JDK 27, `LANG=C.UTF-8 LC_ALL=C.UTF-8 mvn -B -ntp -Djava.version=21 test` runs the suite on JDK 21. The UTF-8 locale is required for the Chinese test filenames, and the Windows-only analyzer tests are skipped.
+
 ## Architecture
 
-The service is a single Spring Boot app with three packages under `com.cib.workflow`: `auth`, `jobs`, and `storage`. Persistence uses `JdbcTemplate` with hand-written SQL in `*Repository` classes, not JPA. Schema changes go through Flyway. Most migrations are SQL files in `src/main/resources/db/migration`, but the data-reshaping ones are Java migrations in `src/main/java/db/migration` (V9, V16). Add the next version number after the highest one in either location. Migrations must run on both MySQL and H2 in MySQL mode.
+The service is a single Spring Boot app with four packages under `com.cib.workflow`: `auth`, `jobs`, `delivery`, and `storage`. Persistence uses `JdbcTemplate` with hand-written SQL in `*Repository` classes, not JPA. Schema changes go through Flyway. Most migrations are SQL files in `src/main/resources/db/migration`, but the data-reshaping ones are Java migrations in `src/main/java/db/migration` (V9, V16). Add the next version number after the highest one in either location. Migrations must run on both MySQL and H2 in MySQL mode.
 
 **Auth.** `SecurityConfig` and `AuthService` authenticate requests with opaque bearer tokens stored in plain text in `api_token`. Two kinds of caller exist: the admin, who logs in with a password and can manage organizations and tokens and must pass `orgId` on uploads, and issued API-token users, who are bound to one organization and see only their own jobs. `ExamUploadAccess` resolves which organization an upload belongs to.
 
@@ -38,6 +40,8 @@ The service is a single Spring Boot app with three packages under `com.cib.workf
 4. `PdfService`/`PdfRepository` handle source PDFs. A PDF is staged in `WORK_DIRECTORY/pending-pdfs` as `WAITING_XML` until an XML with the exact same stem is accepted. It is then uploaded as an `INPUT` artifact, also finishing in a transaction that calls `enqueueIfReady`.
 5. `ExamQueueRepository.enqueueIfReady` requires an existing transaction (`Propagation.MANDATORY`). It adds an `exam_queue` row only when the exam's single job succeeded and every required artifact is stored, including the stored exact-stem source PDF.
 
+**Delivery.** `ExamDeliveryWorker` runs its own `exam-delivery` thread (not the shared `@Scheduled` thread, which a long analysis blocks) when `app.delivery.endpoint` is set. It claims due `exam_queue` entries through `ExamDeliveryRepository.claim`, which locks the exam row first and snapshots the exam, job, and artifacts. It POSTs them as `ExamDeliveryPayload` JSON outside any transaction. Only the reply `{"status":"OK","examId":...}` deletes the queue entry, and only the one whose `entered_at` matches the delivered notification. Each queue notification gets one `exam_delivery` row, with retries and exponential backoff. The admin `/api/deliveries` route and the `delivery` field of `/api/exams/recent` derive the UI state, including `WAITING` and `WITHDRAWN`, which are not stored.
+
 **Storage.** `ObjectStore` is the seam for COS. `CosObjectStore` uploads to a private bucket, and downloads go through short-lived signed URLs built from the stored `object_key`.
 
 **UI.** `src/main/resources/static` holds a dependency-free single page (`index.html`, `app.js`, `i18n.js`). Every user-visible string needs both English and Simplified Chinese entries in `i18n.js`.
@@ -45,5 +49,6 @@ The service is a single Spring Boot app with three packages under `com.cib.workf
 ## Tests
 
 - `WorkflowIntegrationTest` holds most behavioral coverage. It is a large `@SpringBootTest` with MockMvc and the `test` profile, which uses H2 in MySQL mode and `app.worker-enabled: false`. Its nested `Fakes` config replaces `Analyzer` with `TestAnalyzer` (switchable flags for failures and empty reports) and `ObjectStore` with the in-memory `TestStorage`. Tests advance processing by calling `worker.process(...)`/`tick()` directly instead of relying on the scheduler. Extend this class and its fakes for new pipeline behavior.
+- Delivery tests in `WorkflowIntegrationTest` POST to a real loopback `HttpServer` (`Receiver`, with a switchable `reply` function) configured through `@DynamicPropertySource`, and call `delivery.deliverDue()` directly. `ExamDeliveryThreadTest` runs the real background workers end to end.
 - `ExamMigrationTest`/`SingleXmlExamMigrationTest` exercise migrations against prepared historical data. `HttpServerTest` starts a real Tomcat on a random port.
 - Tests must never contact a real MySQL database, COS bucket, or analyzer license.

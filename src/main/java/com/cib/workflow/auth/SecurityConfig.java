@@ -29,7 +29,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(rules -> rules
                         .requestMatchers(HttpMethod.GET, "/", "/index.html", "/app.js", "/i18n.js", "/styles.css", "/token-management.css").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/token").permitAll()
-                        .requestMatchers("/api/tokens", "/api/tokens/**", "/api/organizations", "/api/organizations/**").hasRole("ADMIN")
+                        .requestMatchers("/api/tokens", "/api/tokens/**", "/api/organizations", "/api/organizations/**",
+                                "/api/deliveries", "/api/deliveries/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/auth/logout").hasRole("ADMIN")
                         .requestMatchers("/api/jobs", "/api/jobs/**", "/api/exams", "/api/exams/**", "/api/pdfs", "/api/pdfs/**").hasRole("API")
                         .anyRequest().denyAll())

@@ -2,7 +2,7 @@
 
 ## Project Structure & Module Organization
 
-This standalone project uses Java 27 and Spring Boot 4.1.1. Application code lives in `src/main/java/com/cib/workflow`: `auth` handles login and API tokens, `jobs` handles ZIP validation and analyzer execution, and `storage` integrates Tencent Cloud COS. The dependency-free UI is in `src/main/resources/static`; Flyway migrations are in `src/main/resources/db/migration`. Tests live in `src/test/java`.
+This standalone project uses Java 27 and Spring Boot 4.1.1. Application code lives in `src/main/java/com/cib/workflow`: `auth` handles login and API tokens, `jobs` handles ZIP validation and analyzer execution, `delivery` sends finished exams to the configured endpoint, and `storage` integrates Tencent Cloud COS. The dependency-free UI is in `src/main/resources/static`; Flyway migrations are in `src/main/resources/db/migration`. Tests live in `src/test/java`.
 
 `executables/stress` and `executables/rest` contain complete Windows analyzer bundles. `scripts` provides build, startup, and bundle-copy helpers. `docs/workspace.png` shows the UI. Generated build output and the portable JDK are in ignored `target` and `.tools` directories.
 

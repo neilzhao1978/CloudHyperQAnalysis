@@ -7,6 +7,7 @@ let refreshTimer;
 let refreshing = false;
 let exams = [];
 let organizations = [];
+let deliveryOverview = null;
 const retryingJobs = new Set();
 
 async function api(path, options = {}) {
@@ -34,6 +35,9 @@ function reset(message = '') {
   updateOrganizationInput();
   $('issued-token-status').textContent = '';
   $('exams').replaceChildren();
+  $('deliveries').replaceChildren();
+  $('delivery-summary').textContent = '';
+  deliveryOverview = null;
   $('file').value = '';
   updateUploadType();
   exams = [];
@@ -296,6 +300,7 @@ $('upload-form').addEventListener('submit', async event => {
   finally { $('upload-button').disabled = false; }
 });
 $('refresh').addEventListener('click', refreshWorkspace);
+$('refresh-deliveries').addEventListener('click', refreshDeliveries);
 
 function updateUploadType() {
   const isPdf = /\.pdf$/i.test($('file').files[0]?.name || '');
@@ -426,12 +431,60 @@ function renderExam(view) {
   const badges = element('div', 'exam-badges', '');
   badges.append(element('span', 'pill', type), element('span', 'pill', state));
   header.append(info, badges);
+  card.append(header);
+  if (view.delivery) card.append(element('p', 'hint delivery-hint', t('deliveryLine', {
+    status: t(`delivery${view.delivery.status}`), details: deliveryDetails(view.delivery)
+  })));
   const recordings = element('div', 'recordings', '');
   for (const recording of view.recordings) recordings.append(renderRecording(recording));
   if (!view.recordings.length) recordings.append(element('p', 'hint', exam.type
     ? t('noAccessibleRecordings') : t('waitingRecording')));
-  card.append(header, recordings);
+  card.append(recordings);
   return card;
+}
+
+function deliveryDetails(state) {
+  const time = value => new Date(value).toLocaleString(I18n.locale);
+  const parts = [];
+  if (state.status === 'DELIVERED') parts.push(t('deliveredAt', { time: time(state.deliveredAt) }));
+  else if (state.queuedAt) parts.push(t('deliveryQueuedAt', { time: time(state.queuedAt) }));
+  if (state.attemptCount) parts.push(t('deliveryAttempts', { count: state.attemptCount }));
+  if (state.status !== 'DELIVERED' && state.errorMessage) parts.push(t('deliveryLastError', {
+    message: I18n.error(state.errorMessage) + (state.httpStatus ? ` (HTTP ${state.httpStatus})` : '')
+  }));
+  if (state.status === 'RETRY' && state.nextAttemptAt) parts.push(t('deliveryNextAttempt', { time: time(state.nextAttemptAt) }));
+  if (state.status === 'WITHDRAWN') parts.push(t('deliveryWithdrawnHint'));
+  if (state.status === 'WAITING' && deliveryOverview && !deliveryOverview.enabled) parts.push(t('deliveryNotConfigured'));
+  return parts.join(' · ');
+}
+
+function renderDelivery(record) {
+  const row = element('div', 'delivery', '');
+  const info = element('div', '', '');
+  const patient = record.patientName || t('examId', { id: record.examId.slice(0, 8) });
+  const type = record.type ? I18n.type(record.type) : t('recording');
+  const organization = organizations.find(org => org.id === record.orgId)?.name || t('unassigned');
+  info.append(element('div', 'job-name', `${patient} · ${type}`),
+    element('div', 'job-meta', `${record.recordingStem || record.examId} · ${organization}`),
+    element('div', 'job-meta', deliveryDetails(record.delivery)));
+  row.append(info, element('span', `job-state ${record.delivery.status}`, t(`delivery${record.delivery.status}`)));
+  return row;
+}
+
+async function refreshDeliveries() {
+  if (!token) return;
+  const activeToken = token;
+  try {
+    const overview = await api('/api/deliveries');
+    if (activeToken !== token) return;
+    deliveryOverview = overview;
+    $('delivery-summary').textContent = overview.enabled
+      ? t('deliveryEnabledSummary', { endpoint: overview.endpoint, waiting: overview.waiting, retrying: overview.retrying })
+      : t('deliveryDisabledSummary', { waiting: overview.waiting });
+    const nodes = overview.recent.map(renderDelivery);
+    if (!nodes.length) nodes.push(element('p', 'empty', t('noDeliveries')));
+    $('deliveries').replaceChildren(...nodes);
+  } catch (error) { $('delivery-summary').textContent = I18n.error(error.message); }
 }
 
 async function refreshWorkspace() {
@@ -440,6 +493,7 @@ async function refreshWorkspace() {
   const activeToken = token;
   try {
     await refreshExams();
+    await refreshDeliveries();
     const recent = await api('/api/exams/recent');
     if (activeToken !== token) return;
     $('exams-status').textContent = t('recentHint');

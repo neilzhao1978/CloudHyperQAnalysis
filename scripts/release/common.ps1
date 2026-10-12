@@ -44,7 +44,7 @@ function Test-ReleaseRequirements {
 function Import-ReleaseEnvironment {
     $allowed = @('DB_URL', 'DB_USER', 'DB_PASSWORD', 'ADMIN_USERNAME', 'ADMIN_PASSWORD',
         'COS_REGION', 'COS_BUCKET', 'COS_SECRET_ID', 'COS_SECRET_KEY', 'COS_PREFIX',
-        'PORT', 'WORK_DIRECTORY', 'STRESS_EXECUTABLE', 'REST_EXECUTABLE')
+        'PORT', 'WORK_DIRECTORY', 'STRESS_EXECUTABLE', 'REST_EXECUTABLE', 'DELIVERY_ENDPOINT', 'DELIVERY_TOKEN')
     $configuration = Join-Path $releaseDirectory 'config/environment.json'
     if (Test-Path -LiteralPath $configuration -PathType Leaf) {
         try { $settings = Get-Content -LiteralPath $configuration -Raw -Encoding UTF8 | ConvertFrom-Json }

@@ -133,7 +133,24 @@ const I18n = (() => {
     noAccessibleRecordings: ['No recordings available to this account.', '当前账号无可查看的记录。'],
     waitingRecording: ['Waiting for a matching XML recording.', '等待匹配的 XML 记录。'],
     recentHint: ['Latest 20 exams · newest exam time first · updates every 5 seconds', '最近 20 次检查 · 按检查时间从新到旧排序 · 每 5 秒自动更新'],
-    noExams: ['No exams yet. Upload a recording or PDF above.', '暂无检查，请在上方上传心电记录或 PDF。']
+    noExams: ['No exams yet. Upload a recording or PDF above.', '暂无检查，请在上方上传心电记录或 PDF。'],
+    examDelivery: ['Exam delivery', '检查数据推送'],
+    deliveryEnabledSummary: ['Sending finished exams to {endpoint} · {waiting} waiting · {retrying} retrying', '正在将已完成的检查推送至 {endpoint} · 等待 {waiting} 项 · 重试 {retrying} 项'],
+    deliveryDisabledSummary: ['Delivery is off. Set DELIVERY_ENDPOINT to send finished exams. {waiting} waiting in the queue.', '推送未启用。设置 DELIVERY_ENDPOINT 后即可推送已完成的检查。队列中等待 {waiting} 项。'],
+    noDeliveries: ['No finished exams have been queued for delivery yet.', '暂无待推送的已完成检查。'],
+    deliveryLine: ['Delivery: {status} · {details}', '推送：{status} · {details}'],
+    deliveryWAITING: ['Waiting to send', '等待推送'],
+    deliverySENDING: ['Sending', '推送中'],
+    deliveryRETRY: ['Retrying', '等待重试'],
+    deliveryDELIVERED: ['Delivered', '已推送'],
+    deliveryWITHDRAWN: ['Withdrawn', '已撤回'],
+    deliveryQueuedAt: ['Queued {time}', '入队时间：{time}'],
+    deliveredAt: ['Delivered {time}', '推送时间：{time}'],
+    deliveryAttempts: ['Attempts: {count}', '尝试次数：{count}'],
+    deliveryLastError: ['Last error: {message}', '最近错误：{message}'],
+    deliveryNextAttempt: ['Next attempt {time}', '下次尝试：{time}'],
+    deliveryWithdrawnHint: ['Removed from the queue before delivery; it is sent again when the exam finishes again.', '推送前已移出队列；检查再次完成后将重新推送。'],
+    deliveryNotConfigured: ['Delivery endpoint not configured', '未配置推送地址']
   };
   const errors = {
     'Invalid username or password.': '用户名或密码错误。',
@@ -208,7 +225,14 @@ const I18n = (() => {
     'A later recording of the same type was kept for this exam.': '此次检查已保留同类型且时间较晚的记录。',
     'Failed to fetch': '无法连接服务，请检查网络后重试。',
     'NetworkError when attempting to fetch resource.': '无法连接服务，请检查网络后重试。',
-    'Load failed': '无法连接服务，请检查网络后重试。'
+    'Load failed': '无法连接服务，请检查网络后重试。',
+    'The exam could not be prepared for delivery.': '无法生成该检查的推送数据。',
+    'The delivery endpoint did not reply in time.': '接收端未在规定时间内回复。',
+    'The delivery endpoint could not be reached.': '无法连接接收端。',
+    'The delivery endpoint replied with an error status.': '接收端返回了错误状态。',
+    'The delivery endpoint reply is not a JSON object.': '接收端的回复不是 JSON 对象。',
+    'The delivery endpoint did not reply with status OK.': '接收端未回复 status OK。',
+    'The delivery endpoint acknowledged a different exam.': '接收端确认的不是该检查。'
   };
   function t(key, values = {}) {
     const template = messages[key]?.[chinese ? 1 : 0] || key;
@@ -221,6 +245,8 @@ const I18n = (() => {
     if (filename) return `${filename[1]} 文件名必须为：姓名-yyyyMMdd-HHmmss-年龄岁-性别.${filename[2]}，性别使用男或女。`;
     const analyzer = /^The analyzer failed \(exit code (-?\d+)\)\. Check the local job log\.$/.exec(message);
     if (analyzer) return `分析程序失败（退出码 ${analyzer[1]}），请检查本地任务日志。`;
+    const rejected = /^The delivery endpoint rejected the exam: ([\s\S]*)$/.exec(message);
+    if (rejected) return `接收端拒绝了该检查：${rejected[1]}`;
     const report = /^Report generation failed \(exit code (-?\d+)\)\. Check Microsoft Print to PDF and the local report log\.$/.exec(message);
     if (report) return `报告生成失败（退出码 ${report[1]}），请检查 Microsoft Print to PDF 和本地报告日志。`;
     return message;

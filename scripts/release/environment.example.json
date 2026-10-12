@@ -10,5 +10,7 @@
     "COS_SECRET_KEY": "",
     "COS_PREFIX": "workflow",
     "PORT": "8080",
-    "WORK_DIRECTORY": "./data"
+    "WORK_DIRECTORY": "./data",
+    "DELIVERY_ENDPOINT": "",
+    "DELIVERY_TOKEN": ""
 }

@@ -10,6 +10,7 @@ import com.qcloud.cos.region.Region;
 import jakarta.annotation.PreDestroy;
 import java.net.URI;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
 import org.springframework.context.annotation.Profile;
@@ -41,9 +42,12 @@ public class CosObjectStore implements ObjectStore {
     }
 
     @Override
-    public URI downloadUrl(String key) {
+    public URI downloadUrl(String key) { return downloadUrl(key, settings.downloadLifetime()); }
+
+    @Override
+    public URI downloadUrl(String key, Duration lifetime) {
         return URI.create(client.generatePresignedUrl(settings.bucket(), key,
-                Date.from(Instant.now().plus(settings.downloadLifetime())), HttpMethodName.GET).toString());
+                Date.from(Instant.now().plus(lifetime)), HttpMethodName.GET).toString());
     }
 
     @Override

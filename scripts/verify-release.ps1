@@ -90,7 +90,7 @@ foreach ($argument in @("-Dloader.path=$H2Jar", '-Dfile.encoding=UTF-8', '-cp', 
 # No installed Java or developer tools are available on this process's PATH.
 $startInfo.Environment['PATH'] = "$env:SystemRoot/System32;$env:SystemRoot"
 foreach ($key in @($startInfo.Environment.Keys)) {
-    if ($key -match '^(JAVA_HOME|JAVA_TOOL_OPTIONS|JDK_JAVA_OPTIONS|_JAVA_OPTIONS|DB_.+|ADMIN_.+|COS_.+|SPRING_.+|STRESS_EXECUTABLE|REST_EXECUTABLE|WORK_DIRECTORY|PORT)$') {
+    if ($key -match '^(JAVA_HOME|JAVA_TOOL_OPTIONS|JDK_JAVA_OPTIONS|_JAVA_OPTIONS|DB_.+|ADMIN_.+|COS_.+|DELIVERY_.+|SPRING_.+|STRESS_EXECUTABLE|REST_EXECUTABLE|WORK_DIRECTORY|PORT)$') {
         $null = $startInfo.Environment.Remove($key)
     }
 }

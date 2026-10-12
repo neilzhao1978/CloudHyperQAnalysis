@@ -14,7 +14,7 @@ The service uses Tomcat's NIO2 connector. This avoids a selector wakeup socket f
 
 ## Configure and run
 
-Create a dedicated database and user. Do not point this application at the legacy application's database. Flyway creates `app_user`, `organization`, `api_token`, `exam`, `analysis_job`, `exam_artifact`, `uploaded_pdf`, `exam_queue`, and `artifact_cleanup` on startup.
+Create a dedicated database and user. Do not point this application at the legacy application's database. Flyway creates `app_user`, `organization`, `api_token`, `exam`, `analysis_job`, `exam_artifact`, `uploaded_pdf`, `exam_queue`, `exam_delivery`, and `artifact_cleanup` on startup.
 
 The current schema-only MySQL export is available in [docs/database/schema.sql](docs/database/schema.sql), with [export details and import instructions](docs/database/README.md). It reflects the live database at Flyway V16 on October 12, 2026. Use Flyway migrations for normal application deployment.
 
@@ -60,9 +60,11 @@ Flyway V13 keeps `exam_queue.entered_at` stable when the type changes, including
 
 Flyway V14 keeps job creation timestamps stable and adds recording fingerprints, retry attempt counts, and scheduled retry times.
 
+Flyway V17 adds `exam_delivery`, which records each attempt to send a finished exam to the configured delivery endpoint. See [Exam delivery](#exam-delivery).
+
 The scripts use the locally downloaded `.tools/jdk-27*` when present, otherwise your installed JDK. On another machine, install JDK 27 and Maven and set `JAVA_HOME`. You can also run `mvn verify` and `java -jar target/workflow-api-1.0.0-SNAPSHOT.jar` directly. Always start from this project directory or configure absolute paths.
 
-Optional environment variables: `PORT`, `WORK_DIRECTORY`, `STRESS_EXECUTABLE`, `REST_EXECUTABLE`, and `COS_PREFIX`. The matching report CLI must be beside each configured analysis executable. Other limits are in `src/main/resources/application.yml`. Put credentials in your deployment environment, never source control. Use HTTPS for remote access, and run the service with a dedicated Windows account that can access its working directory, analyzer license, and the **Microsoft Print to PDF** printer. The Windows Print Spooler must be running. The COS account needs object upload, download, and delete permissions within the configured prefix. Keep the bucket private; downloads use authorized, ten-minute signed URLs. MySQL stores stable object URLs and keys, not expiring signatures.
+Optional environment variables: `PORT`, `WORK_DIRECTORY`, `STRESS_EXECUTABLE`, `REST_EXECUTABLE`, `COS_PREFIX`, `DELIVERY_ENDPOINT`, and `DELIVERY_TOKEN` (see [Exam delivery](#exam-delivery)). The matching report CLI must be beside each configured analysis executable. Other limits are in `src/main/resources/application.yml`. Put credentials in your deployment environment, never source control. Use HTTPS for remote access, and run the service with a dedicated Windows account that can access its working directory, analyzer license, and the **Microsoft Print to PDF** printer. The Windows Print Spooler must be running. The COS account needs object upload, download, and delete permissions within the configured prefix. Keep the bucket private; downloads use authorized, ten-minute signed URLs. MySQL stores stable object URLs and keys, not expiring signatures.
 
 ## Portable Windows release
 
@@ -89,7 +91,8 @@ Build-machine verification: `./scripts/verify-release.ps1 -ReleaseZip <release.z
 | `POST /api/tokens` | Admin-only issue; JSON `{ "username": "...", "orgId": "<organization UUID>", "expiresAt": "2026-10-09T12:00:00Z" }`, or replace `orgId` with `"organizationName": "New organization"` to create one; expiry defaults to eight hours |
 | `DELETE /api/tokens/{id}` | Admin-only revoke of an issued API token |
 | `GET /api/exams` | Latest 100 exams visible to the caller, including `orgId`, patient name, age, sex, exam time, and whether Rest or Stress jobs are present |
-| `GET /api/exams/recent` | Latest 20 visible exams by exam time (newest first), each with retained recordings and their authorized input/output metadata; recordings and PDFs from other uploading users are excluded |
+| `GET /api/exams/recent` | Latest 20 visible exams by exam time (newest first), each with retained recordings and their authorized input/output metadata, plus the exam's current `delivery` state (or `null`); recordings and PDFs from other uploading users are excluded |
+| `GET /api/deliveries` | Admin-only delivery overview: whether delivery is enabled, the endpoint without credentials or query string, waiting/retrying counts, and the latest 20 notifications with their delivery state |
 | `POST /api/jobs` | Multipart `file` ZIP, optional `type=AUTO`, `STRESS`, or `REST`; creates one exam per distinct XML. Optional `examId` may select an exact-stem PDF-only placeholder or the identical existing job. Admin requests need `orgId` for a new exam; API tokens use their own organization. Returns `202` with job and exam IDs |
 | `GET /api/jobs` | Latest 100 jobs owned by the caller |
 | `GET /api/jobs/{id}` | Status, error if any, and separate `inputs` and `outputs` metadata |
@@ -150,7 +153,7 @@ Migrations V15/V16 split existing grouped exams into one exam per XML job, prese
 
 An exam enters `exam_queue` only after its single XML job succeeds and its nonempty input XML, BSP, generated PDF, Excel report, and **original source PDF** are stored in COS and recorded in `exam_artifact`. Each source PDF must be `STORED` and linked to its exact-stem XML job; a generated PDF does not satisfy this requirement. Pending PDFs attached to that exam block completion. PDFs and XMLs attached to other exams do not block it. `exam.completed_at` records completion and is exposed as `completedAt` in exam responses.
 
-Queue updates occur in the same transaction as final artifact registration, whether generated files or the source PDF finish last. Rest and Stress exams have independent notifications and never become `both`. An additional PDF clears that exam's completion/queue entry until its storage finishes, then inserts a new notification. Identical XML reuploads do not create new notifications for already completed exams. There is no automatic consumer or periodic re-enqueue: deleting a queue row consumes that notification, and ordinary polling/restarts do not recreate it. Consumers can read `SELECT exam_id, type, entered_at FROM exam_queue ORDER BY entered_at, exam_id` and delete handled rows; deleting an exam also removes its queue row.
+Queue updates occur in the same transaction as final artifact registration, whether generated files or the source PDF finish last. Rest and Stress exams have independent notifications and never become `both`. An additional PDF clears that exam's completion/queue entry until its storage finishes, then inserts a new notification. Identical XML reuploads do not create new notifications for already completed exams. When `DELIVERY_ENDPOINT` is set, the built-in delivery thread is the consumer (see [Exam delivery](#exam-delivery)). There is no periodic re-enqueue: deleting a queue row consumes that notification, and ordinary polling/restarts do not recreate it. With delivery off, external consumers can read `SELECT exam_id, type, entered_at FROM exam_queue ORDER BY entered_at, exam_id` and delete handled rows; deleting an exam also removes its queue row.
 
 The workspace's **Recent exams** section shows at most 20 exams, sorted by exam time descending, with creation time and ID resolving ties. Each exam appears once with patient details, organization, exam time, type, and completion state. Its single recording shows processing status, analysis/report duration, and XML, source PDF, and generated-result downloads. PDF-only exams appear while waiting for matching XML. Historical discarded recordings remain in API job history and are omitted from exam cards. The list refreshes every five seconds and loads recording/artifact metadata in batches, independent of the 100-job history limit.
 
@@ -179,9 +182,86 @@ Executables remain beside the Java JAR, outside it. Deploy this directory's `exe
 
 Run **one service instance per database and working directory**. A local file lock prevents duplicate workers sharing a directory. Queued/retrying jobs survive restart; interrupted running jobs use the remaining automatic retry budget, becoming `FAILED` if all four attempts were used. Every native analysis attempt follows the existing license checks. Crashes during cloud upload can leave unreferenced objects; periodically reconcile the COS prefix with `exam_artifact` before deleting anything.
 
+## Exam delivery
+
+When `DELIVERY_ENDPOINT` is set, a dedicated `exam-delivery` thread reads `exam_queue`, oldest entry first, and sends each finished exam to that URL. It runs apart from the analysis worker, so a ten-minute native analysis never delays deliveries. For each entry it reads the exam, its recording, and every stored artifact in one transaction, POSTs them as JSON, and deletes that queue entry only after the endpoint acknowledges that exact exam. With `DELIVERY_ENDPOINT` blank, delivery is off and finished exams stay in `exam_queue` for another consumer.
+
+| Setting (`application.yml`) | Environment variable | Default | Purpose |
+| --- | --- | --- | --- |
+| `app.delivery.endpoint` | `DELIVERY_ENDPOINT` | blank (off) | Absolute `http` or `https` URL that receives each finished exam. Startup fails for any other value. Use HTTPS outside a trusted network: the body contains patient details and signed download URLs. |
+| `app.delivery.token` | `DELIVERY_TOKEN` | blank | Sent as `Authorization: Bearer <token>` when set. |
+| `app.delivery.poll-interval` | | `5s` | Delay between queue scans. |
+| `app.delivery.request-timeout` | | `30s` | Time allowed for the endpoint's reply; connecting is limited to 10 seconds. |
+| `app.delivery.retry-delay`, `app.delivery.max-retry-delay` | | `30s`, `30m` | Backoff after a failed attempt: 30 s, 1 min, 2 min, and so on, capped at 30 min. Attempts continue while the entry stays queued. |
+| `app.delivery.download-lifetime` | | `24h` | Lifetime of the signed COS download URLs in the request body. |
+
+**Request.** `POST <DELIVERY_ENDPOINT>` with `Content-Type: application/json; charset=utf-8`. Example with synthetic values (artifacts shortened):
+
+```json
+{
+  "schemaVersion": 1,
+  "deliveryId": "6f1c2a9e-0b7d-4c55-9a51-2f8f4d0d6b13",
+  "attempt": 1,
+  "queuedAt": "2026-10-12T07:14:10.381245Z",
+  "sentAt": "2026-10-12T07:14:12.004118Z",
+  "exam": {
+    "id": "3c6691eb-87f6-4dfc-b69e-c65641f9cbb6",
+    "type": "Rest",
+    "recordingStem": "郭四姣-20260930-115403-51岁-女",
+    "patientName": "郭四姣",
+    "patientId": null,
+    "sex": "F",
+    "ageYears": 51,
+    "birthDate": null,
+    "examTime": "2026-09-30T11:54:03",
+    "examDate": "2026-09-30",
+    "completedAt": "2026-10-12T07:14:10.380112Z",
+    "createdBy": "api-client",
+    "organization": { "id": "5d0f6c1e-8f4b-4a57-b1c3-0e2b9f4d7a21", "name": "Example Organization" }
+  },
+  "recording": {
+    "id": "d41bfb97-04f9-4aee-ac44-33c4931dd578",
+    "uploadedBy": "api-client",
+    "originalName": "recording.zip",
+    "requestedType": "AUTO",
+    "analysisType": "REST",
+    "status": "SUCCEEDED",
+    "recordingTime": "2026-09-30T11:54:03",
+    "uploadedAt": "2026-10-12T07:12:58.120004Z",
+    "finishedAt": "2026-10-12T07:14:09.912877Z",
+    "analysisDurationMs": 48211,
+    "attemptCount": 1
+  },
+  "artifacts": [
+    {
+      "id": "b7e0c6a2-4f1d-4e8b-9c3a-5d2f1e0a9b84",
+      "kind": "INPUT",
+      "role": "RECORDING_XML",
+      "fileName": "郭四姣-20260930-115403-51岁-女.xml",
+      "sizeBytes": 812345,
+      "objectKey": "workflow/5d0f6c1e-…/郭四姣-20260930-115403-51岁-女/d41bfb97-…/郭四姣-20260930-115403-51岁-女.xml",
+      "objectUrl": "https://<bucket>.cos.ap-guangzhou.myqcloud.com/workflow/…",
+      "uploadedBy": "api-client",
+      "downloadUrl": "https://<bucket>.cos.ap-guangzhou.myqcloud.com/workflow/…?q-sign-algorithm=sha1&…",
+      "downloadUrlExpiresAt": "2026-10-13T07:14:12.004118Z"
+    }
+  ]
+}
+```
+
+`exam` comes from the recording filename: `sex` is `M` or `F`, `examTime` is the local recording time, and `type` is `Rest` or `Stress`. `recording` is the exam's single XML job, with `analysisType` `REST` or `STRESS`. `artifacts` lists every stored file of the exam, each with a `role`: `RECORDING_XML` and `SOURCE_PDF` (kind `INPUT`), and `ANALYSIS_RESULT` (`_bsp`), `REPORT_PDF`, `REPORT_EXCEL`, and, for Rest, `REST_VISUALIZATION` (`_vis.xml`) (kind `OUTPUT`). Every source PDF of the exam is included, whoever uploaded it, because the endpoint is an operator-configured integration. `uploadedBy` is set for inputs. Fetch files with `downloadUrl` before `downloadUrlExpiresAt`; `objectKey` locates the same object for systems with their own COS access.
+
+**Reply.** Acknowledge with HTTP 2xx and the JSON object `{"status": "OK", "examId": "<exam.id from the request>"}`. Only this removes the queue entry and records the delivery as `DELIVERED`. Every other outcome is a failed attempt that is retried: a connection failure or timeout, a non-2xx status, a body that is not a JSON object, a `status` other than exactly `OK`, or a different `examId`. To reject with a reason shown in the workspace, reply `{"status": "ERROR", "message": "Unknown patient"}`; the first 500 characters are kept. Only the first 64 KB of a reply are read, and redirects are not followed.
+
+**Guarantees.** Delivery is at least once. If a reply is lost after the endpoint stored the exam, or the service restarts mid-request, the same notification is sent again with the same `deliveryId` and a higher `attempt`, so receivers should treat a repeated `deliveryId` as a duplicate. Each queue notification has its own `deliveryId`. When another source PDF reopens a finished exam, its queue entry is withdrawn until that PDF is stored, then a new notification is queued and delivered with the additional PDF. If the new notification is queued while the earlier one is still being sent, acknowledging the earlier one leaves the new one queued.
+
+`exam_delivery` keeps one row per notification as history: `status` (`SENDING`, `RETRY`, or `DELIVERED`), `attempt_count`, `last_attempt_at`, `next_attempt_at`, `delivered_at`, the last `http_status`, and `error_message`.
+
+The admin workspace's **Exam delivery** panel shows whether delivery is on, the endpoint without credentials or query string, the number of waiting and retrying exams, and the latest 20 notifications: **Waiting to send**, **Sending**, **Retrying** (with the last error and next attempt time), **Delivered**, or **Withdrawn** (removed from the queue before delivery). Each card in **Recent exams** shows the same state for that exam. The panel refreshes with the rest of the workspace every five seconds. `docs/exam-delivery.png` and `docs/exam-delivery-zh.png` show it in English and Chinese with synthetic data.
+
 ## Verification
 
-`./scripts/maven.ps1 verify` builds the application and runs tests covering package validation, authentication/authorization, token management, organization CRUD, single-recording exam migration, duplicate reuse, job processing/retries, rollback, process timeouts, native waveform paths, report invocation, incomplete reports, PDF staging/matching/retries, finished queues, and real HTTP startup. Tests use H2 in MySQL mode and controlled analyzer/COS substitutes. `node --check src/main/resources/static/app.js` checks the dependency-free UI script. `docs/workspace.png` shows the original workspace; `docs/pdf-uploads.png` shows the earlier PDF upload interface with synthetic data.
+`./scripts/maven.ps1 verify` builds the application and runs tests covering package validation, authentication/authorization, token management, organization CRUD, single-recording exam migration, duplicate reuse, job processing/retries, rollback, process timeouts, native waveform paths, report invocation, incomplete reports, PDF staging/matching/retries, finished queues, exam delivery against a loopback HTTP endpoint (payload, acknowledgement, failures, backoff, timeouts, re-queued and withdrawn notifications, and the background thread), and real HTTP startup. Tests use H2 in MySQL mode and controlled analyzer/COS substitutes. `node --check src/main/resources/static/app.js` checks the dependency-free UI script. `docs/workspace.png` shows the original workspace; `docs/pdf-uploads.png` shows the earlier PDF upload interface with synthetic data.
 
 To verify the installed bundles with saved results, pass a Stress BSP and a Rest BSP (keep the original same-stem XML beside the Stress BSP):
 

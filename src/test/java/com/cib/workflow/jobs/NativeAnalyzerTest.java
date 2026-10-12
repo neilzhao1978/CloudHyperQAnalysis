@@ -139,7 +139,7 @@ class NativeAnalyzerTest {
         Path reportExecutable = Files.writeString(bin.resolve(type == AnalysisType.STRESS ? "HyperQReportCli.exe" : "HyperQReportRestCli.exe"), "placeholder");
         String reportStem = stem + (type == AnalysisType.STRESS ? "-S" : "-R");
         var config = new AppProperties(null, null, temp, Duration.ofSeconds(10), 1000, 100, 10,
-                false, executable, executable, null);
+                false, executable, executable, null, null);
         return new Fixture(input, xml, input.resolve(stem + "_bsp"), executable, reportExecutable,
                 input.resolve(reportStem + ".pdf"), input.resolve(reportStem + ".xlsx"), config);
     }
