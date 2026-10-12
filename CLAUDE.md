@@ -1,0 +1,45 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+@AGENTS.md
+
+`AGENTS.md` (imported above) holds the binding domain rules: filename format, exam/PDF matching, duplicate reuse, queueing, and organization rules. `README.md` is the detailed behavior spec. When you change behavior, update the matching README section, since it documents each migration and API route.
+
+## Commands
+
+The project targets **JDK 27** (`java.version` in `pom.xml`) and Spring Boot 4.1.1. The PowerShell scripts expect Windows and use `.tools/jdk-27*` when it exists. On another host with JDK 27 and Maven, call `mvn` directly:
+
+```sh
+mvn -B -ntp verify                                   # compile, run all tests, package target/workflow-api-1.0.0-SNAPSHOT.jar
+mvn -B -ntp test -Dtest=WorkflowIntegrationTest      # one test class
+mvn -B -ntp test -Dtest='WorkflowIntegrationTest#methodName'  # one test method
+node --check src/main/resources/static/app.js        # frontend syntax check (also i18n.js)
+```
+
+On Windows: `./scripts/maven.ps1 -B -ntp verify` and `./scripts/start.ps1`. Release packaging uses `./scripts/build-release.ps1` (the `release` Maven profile builds into `target/release-build` without `application.properties`) and is verified by `./scripts/verify-release.ps1`. `./scripts/verify-reports.ps1` runs the real Windows analyzer/report bundles on saved BSPs.
+
+There is no linter or formatter configured.
+
+## Architecture
+
+The service is a single Spring Boot app with three packages under `com.cib.workflow`: `auth`, `jobs`, and `storage`. Persistence uses `JdbcTemplate` with hand-written SQL in `*Repository` classes, not JPA. Schema changes go through Flyway. Most migrations are SQL files in `src/main/resources/db/migration`, but the data-reshaping ones are Java migrations in `src/main/java/db/migration` (V9, V16). Add the next version number after the highest one in either location. Migrations must run on both MySQL and H2 in MySQL mode.
+
+**Auth.** `SecurityConfig` and `AuthService` authenticate requests with opaque bearer tokens stored in plain text in `api_token`. Two kinds of caller exist: the admin, who logs in with a password and can manage organizations and tokens and must pass `orgId` on uploads, and issued API-token users, who are bound to one organization and see only their own jobs. `ExamUploadAccess` resolves which organization an upload belongs to.
+
+**Upload → job pipeline (`jobs`).**
+1. `JobController`/`JobService` accept a ZIP and validate it (`ZipExtractor` checks size, entry count, and paths). `ExamMetadataParser` parses demographics from the XML *filename*. `RecordingInspector` detects Stress or Rest from the XML body. `RecordingFingerprint` computes a SHA-256 over XML and waveform bytes to detect identical reuploads. The input XML is stored in COS as an `INPUT` artifact, and the ZIP is kept at `WORK_DIRECTORY/<jobId>/upload.zip`.
+2. `JobWorker` is a `@Scheduled` single worker. It holds a file lock on `WORK_DIRECTORY/worker.lock`. It claims jobs from the DB queue (`JobRepository.claimNext`), re-extracts the retained ZIP, and calls `Analyzer.analyze`. It checks that every output is present and non-empty, uploads them to COS, then calls `JobRepository.complete`. That one transaction inserts the `OUTPUT` rows, marks the job `SUCCEEDED`, and calls `ExamQueueRepository.enqueueIfReady`. On failure, the job goes to `RETRY` (four attempts total, 30 s apart) or `FAILED`, and attempted COS keys go to `artifact_cleanup` (handled by `ArtifactCleanup`). The worker checks `jobs.isRunning` between steps so a job that changed state concurrently is abandoned.
+3. `NativeAnalyzer` runs the Windows x86 CLIs in `executables/{stress,rest}/bin` through `ProcessRunner`. It passes an argument list, applies a timeout, kills the process tree, and caps logs. It runs the analysis CLI and then the matching report CLI. It refuses to run on non-Windows hosts.
+4. `PdfService`/`PdfRepository` handle source PDFs. A PDF is staged in `WORK_DIRECTORY/pending-pdfs` as `WAITING_XML` until an XML with the exact same stem is accepted. It is then uploaded as an `INPUT` artifact, also finishing in a transaction that calls `enqueueIfReady`.
+5. `ExamQueueRepository.enqueueIfReady` requires an existing transaction (`Propagation.MANDATORY`). It adds an `exam_queue` row only when the exam's single job succeeded and every required artifact is stored, including the stored exact-stem source PDF.
+
+**Storage.** `ObjectStore` is the seam for COS. `CosObjectStore` uploads to a private bucket, and downloads go through short-lived signed URLs built from the stored `object_key`.
+
+**UI.** `src/main/resources/static` holds a dependency-free single page (`index.html`, `app.js`, `i18n.js`). Every user-visible string needs both English and Simplified Chinese entries in `i18n.js`.
+
+## Tests
+
+- `WorkflowIntegrationTest` holds most behavioral coverage. It is a large `@SpringBootTest` with MockMvc and the `test` profile, which uses H2 in MySQL mode and `app.worker-enabled: false`. Its nested `Fakes` config replaces `Analyzer` with `TestAnalyzer` (switchable flags for failures and empty reports) and `ObjectStore` with the in-memory `TestStorage`. Tests advance processing by calling `worker.process(...)`/`tick()` directly instead of relying on the scheduler. Extend this class and its fakes for new pipeline behavior.
+- `ExamMigrationTest`/`SingleXmlExamMigrationTest` exercise migrations against prepared historical data. `HttpServerTest` starts a real Tomcat on a random port.
+- Tests must never contact a real MySQL database, COS bucket, or analyzer license.
