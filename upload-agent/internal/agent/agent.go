@@ -24,18 +24,21 @@ type Agent struct {
 	Interval  time.Duration    // Time between scans.
 	Now       func() time.Time // Replaceable in tests.
 
-	mu       sync.Mutex
-	observed map[string]observation
-	skipped  []Skipped
-	lastScan time.Time
-	problems map[string]string // Folder -> error from the latest scan.
-	wake     chan struct{}
+	mu           sync.Mutex
+	observed     map[string]observation
+	skipped      []Skipped
+	skippedTotal int
+	lastScan     time.Time
+	problems     map[string]string // Folder -> error from the latest scan.
+	wake         chan struct{}
 }
 
 type observation struct {
 	size     int64
 	modTime  time.Time
 	since    time.Time
+	today    bool // Saved on the day the agent first saw this version.
+	checked  bool // For older files: whether the database was consulted.
 	recorded bool
 }
 
@@ -48,9 +51,10 @@ type Skipped struct {
 
 // ScanState summarizes the latest scan for the web UI.
 type ScanState struct {
-	LastScan *time.Time        `json:"lastScan"`
-	Problems map[string]string `json:"problems"`
-	Skipped  []Skipped         `json:"skipped"`
+	LastScan     *time.Time        `json:"lastScan"`
+	Problems     map[string]string `json:"problems"`
+	Skipped      []Skipped         `json:"skipped"`
+	SkippedTotal int               `json:"skippedTotal"`
 }
 
 // Messages for files that are skipped or cannot be sent. They are fixed so the UI can translate them.
@@ -60,6 +64,7 @@ const (
 	reasonPDFSize   = "PDF exceeds 200 MB."
 	reasonXMLSize   = "Expanded ZIP exceeds the size limit."
 	reasonNotPDF    = "The file is not a PDF."
+	reasonOld       = "The file was saved before today; only files saved today are uploaded."
 	messageMissing  = "The file was moved or deleted before it was uploaded."
 	folderMissing   = "The folder does not exist or cannot be read by the agent's account."
 	maxSkippedShown = 200
@@ -148,6 +153,7 @@ func (a *Agent) Scan(ctx context.Context, settings Settings) {
 		})
 	}
 	sort.Slice(skipped, func(i, j int) bool { return skipped[i].Path < skipped[j].Path })
+	total := len(skipped)
 	if len(skipped) > maxSkippedShown {
 		skipped = skipped[:maxSkippedShown]
 	}
@@ -157,7 +163,7 @@ func (a *Agent) Scan(ctx context.Context, settings Settings) {
 			delete(a.observed, path)
 		}
 	}
-	a.skipped, a.problems, a.lastScan = skipped, problems, now
+	a.skipped, a.skippedTotal, a.problems, a.lastScan = skipped, total, problems, now
 	a.mu.Unlock()
 }
 
@@ -180,15 +186,22 @@ func (a *Agent) consider(ctx context.Context, path string, entry fs.DirEntry, no
 		return reasonXMLSize
 	}
 	a.mu.Lock()
-	previous, known := a.observed[path]
-	if !known || previous.size != info.Size() || !previous.modTime.Equal(info.ModTime()) {
-		// New or still changing: wait until it stays the same for StableFor.
-		a.observed[path] = observation{size: info.Size(), modTime: info.ModTime(), since: now}
-		a.mu.Unlock()
-		return ""
+	current, known := a.observed[path]
+	changed := !known || current.size != info.Size() || !current.modTime.Equal(info.ModTime())
+	if changed {
+		// New or still changing: wait until it stays the same for StableFor. Whether it was saved today
+		// is decided now, so a file saved just before midnight still qualifies once it settles.
+		current = observation{size: info.Size(), modTime: info.ModTime(), since: now, today: sameDay(savedTime(info), now)}
+		a.observed[path] = current
 	}
 	a.mu.Unlock()
-	if previous.recorded || now.Sub(previous.since) < a.StableFor {
+	if current.recorded {
+		return ""
+	}
+	if !current.today {
+		return a.older(ctx, path, info, current, now)
+	}
+	if changed || now.Sub(current.since) < a.StableFor {
 		return ""
 	}
 	seen, err := a.Store.Seen(ctx, path, info.Size(), info.ModTime(), now)
@@ -211,10 +224,37 @@ func (a *Agent) consider(ctx context.Context, path string, entry fs.DirEntry, no
 		a.Log.Printf("found %s (%d bytes)", path, info.Size())
 	}
 	a.mu.Lock()
-	previous.recorded = true
-	a.observed[path] = previous
+	current.recorded = true
+	a.observed[path] = current
 	a.mu.Unlock()
 	return ""
+}
+
+// older handles a file saved before today. It is skipped, unless this version was recorded on the day it
+// was saved: then it is not reported, and it is still uploaded if that has not happened yet.
+func (a *Agent) older(ctx context.Context, path string, info fs.FileInfo, current observation, now time.Time) string {
+	if !current.checked {
+		seen, err := a.Store.Seen(ctx, path, info.Size(), info.ModTime(), now)
+		if err != nil {
+			a.Log.Printf("check %s: %v", path, err)
+			return ""
+		}
+		current.checked, current.recorded = true, seen
+		a.mu.Lock()
+		a.observed[path] = current
+		a.mu.Unlock()
+	}
+	if current.recorded {
+		return ""
+	}
+	return reasonOld
+}
+
+// sameDay compares calendar dates in the computer's time zone.
+func sameDay(first, second time.Time) bool {
+	y1, m1, d1 := first.Local().Date()
+	y2, m2, d2 := second.Local().Date()
+	return y1 == y2 && m1 == m2 && d1 == d2
 }
 
 // UploadDue sends every upload whose next attempt time has passed.
@@ -305,7 +345,7 @@ func (a *Agent) attempt(ctx context.Context, settings Settings, upload Upload, n
 func (a *Agent) State() ScanState {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	state := ScanState{Problems: map[string]string{}, Skipped: append([]Skipped{}, a.skipped...)}
+	state := ScanState{Problems: map[string]string{}, Skipped: append([]Skipped{}, a.skipped...), SkippedTotal: a.skippedTotal}
 	for folder, problem := range a.problems {
 		state.Problems[folder] = problem
 	}

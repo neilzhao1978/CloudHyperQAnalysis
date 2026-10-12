@@ -100,6 +100,8 @@ function renderStatus(status) {
     return row;
   });
   if (!skipped.length) skipped.push(element('p', 'empty', t('noSkipped')));
+  const total = status.scan.skippedTotal || 0;
+  $('skipped-total').textContent = total > skipped.length ? t('skippedShown', { shown: skipped.length, total }) : '';
   $('skipped').replaceChildren(...skipped);
 }
 

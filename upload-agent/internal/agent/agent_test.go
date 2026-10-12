@@ -122,7 +122,10 @@ func newHarness(t *testing.T) *harness {
 	}
 	t.Cleanup(func() { store.Close() })
 	service, server := newFakeService(t)
-	h := &harness{t: t, service: service, server: server, clock: time.Now(), folder1: t.TempDir(), folder2: t.TempDir()}
+	// Midday, so tests that advance the clock by minutes or an hour stay on the same calendar day.
+	now := time.Now()
+	noon := time.Date(now.Year(), now.Month(), now.Day(), 12, 0, 0, 0, time.Local)
+	h := &harness{t: t, service: service, server: server, clock: noon, folder1: t.TempDir(), folder2: t.TempDir()}
 	h.agent = New(store, NewClient("test"), log.New(io.Discard, "", 0), filepath.Join(t.TempDir(), "tmp"))
 	h.agent.Now = func() time.Time { return h.clock }
 	os.MkdirAll(h.agent.TempDir, 0o700)
@@ -135,6 +138,16 @@ func (h *harness) save(settings Settings) {
 	if err := h.agent.Store.SaveSettings(context.Background(), settings, h.clock); err != nil {
 		h.t.Fatal(err)
 	}
+}
+
+// write saves a file as of the harness clock, so "saved today" follows the test's clock.
+func (h *harness) write(dir, name, content string) string {
+	h.t.Helper()
+	path := write(h.t, dir, name, content)
+	if err := os.Chtimes(path, h.clock, h.clock); err != nil {
+		h.t.Fatal(err)
+	}
+	return path
 }
 
 func (h *harness) pass(advance time.Duration) {
@@ -170,12 +183,12 @@ func (h *harness) upload(path string) Upload {
 
 func TestUploadsStableFilesOnceWithTokenAndOrganization(t *testing.T) {
 	h := newHarness(t)
-	xmlPath := write(t, h.folder1, xmlName, "<r><effectiveTime/></r>")
-	pdfPath := write(t, h.folder2, "2026-09/"+pdfName, "%PDF-1.7 source")
-	write(t, h.folder1, "report.xml", "<r/>")
-	write(t, h.folder1, "张三-20260930-103307-45岁-男.pdf", "")
-	write(t, h.folder1, "李四-20260930-103307-45岁-女.pdf", "not a pdf")
-	write(t, h.folder1, "notes.txt", "ignored")
+	xmlPath := h.write(h.folder1, xmlName, "<r><effectiveTime/></r>")
+	pdfPath := h.write(h.folder2, "2026-09/"+pdfName, "%PDF-1.7 source")
+	h.write(h.folder1, "report.xml", "<r/>")
+	h.write(h.folder1, "张三-20260930-103307-45岁-男.pdf", "")
+	h.write(h.folder1, "李四-20260930-103307-45岁-女.pdf", "not a pdf")
+	h.write(h.folder1, "notes.txt", "ignored")
 
 	h.pass(0)
 	if got := h.service.received(); len(got) != 0 {
@@ -226,13 +239,13 @@ func TestUploadsStableFilesOnceWithTokenAndOrganization(t *testing.T) {
 
 	// Rescanning and an identical copy in another folder do not upload again.
 	h.pass(time.Minute)
-	write(t, h.folder1, pdfName, "%PDF-1.7 source")
+	h.write(h.folder1, pdfName, "%PDF-1.7 source")
 	h.settle()
 	if got := len(h.service.received()); got != 2 {
 		t.Fatalf("got %d requests after rescanning, want 2", got)
 	}
 	// A changed recording with the same name is a new version.
-	write(t, h.folder1, xmlName, "<r><effectiveTime/><changed/></r>")
+	h.write(h.folder1, xmlName, "<r><effectiveTime/><changed/></r>")
 	h.settle()
 	requests = h.service.received()
 	if len(requests) != 3 || zipEntries(t, requests[2].file)[xmlName] != "<r><effectiveTime/><changed/></r>" {
@@ -251,8 +264,8 @@ func TestServiceRepliesDecideBetweenRetryAndReject(t *testing.T) {
 		}
 		return 500, `{"message":"The request could not be completed."}`
 	})
-	xmlPath := write(t, h.folder1, xmlName, "<r>")
-	pdfPath := write(t, h.folder2, pdfName, "%PDF-1.7")
+	xmlPath := h.write(h.folder1, xmlName, "<r>")
+	pdfPath := h.write(h.folder2, pdfName, "%PDF-1.7")
 	h.settle()
 	rejected, retrying := h.upload(xmlPath), h.upload(pdfPath)
 	if rejected.Status != StatusRejected || *rejected.HTTPStatus != 400 ||
@@ -309,7 +322,7 @@ func TestServiceRepliesDecideBetweenRetryAndReject(t *testing.T) {
 func TestUnreachableServiceIsRetried(t *testing.T) {
 	h := newHarness(t)
 	h.server.Close()
-	pdfPath := write(t, h.folder1, pdfName, "%PDF-1.7")
+	pdfPath := h.write(h.folder1, pdfName, "%PDF-1.7")
 	h.settle()
 	if upload := h.upload(pdfPath); upload.Status != StatusRetry || upload.HTTPStatus != nil ||
 		upload.Message != "The service could not be reached." || upload.Attempts != 1 {
@@ -319,9 +332,9 @@ func TestUnreachableServiceIsRetried(t *testing.T) {
 
 func TestFilesStillBeingWrittenAreNotUploaded(t *testing.T) {
 	h := newHarness(t)
-	xmlPath := write(t, h.folder1, xmlName, "<r>")
+	xmlPath := h.write(h.folder1, xmlName, "<r>")
 	h.pass(0)
-	write(t, h.folder1, xmlName, "<r><more/>")
+	h.write(h.folder1, xmlName, "<r><more/>")
 	h.pass(11 * time.Second)
 	if got := len(h.service.received()); got != 0 {
 		t.Fatalf("uploaded a growing file: %d requests", got)
@@ -338,14 +351,14 @@ func TestFilesStillBeingWrittenAreNotUploaded(t *testing.T) {
 
 func TestXMLWaitsForItsReferencedWaveform(t *testing.T) {
 	h := newHarness(t)
-	xmlPath := write(t, h.folder1, xmlName, `<r><value>waves\周海宁.ful</value></r>`)
+	xmlPath := h.write(h.folder1, xmlName, `<r><value>waves\周海宁.ful</value></r>`)
 	h.settle()
 	if upload := h.upload(xmlPath); upload.Status != StatusWaiting || upload.Attempts != 0 ||
 		upload.Message != "Waiting for the referenced waveform file waves/周海宁.ful." {
 		t.Fatalf("%+v", upload)
 	}
-	waveform := write(t, h.folder1, "waves/周海宁.ful", "waveform")
-	old := time.Now().Add(-time.Minute)
+	waveform := h.write(h.folder1, "waves/周海宁.ful", "waveform")
+	old := h.clock.Add(-time.Minute)
 	os.Chtimes(waveform, old, old)
 	h.pass(31 * time.Second)
 	requests := h.service.received()
@@ -366,7 +379,7 @@ func TestMissingFileIsReportedAndUploadedWhenItReturns(t *testing.T) {
 	withoutToken := settings
 	withoutToken.Token = ""
 	h.save(withoutToken)
-	pdfPath := write(t, h.folder1, pdfName, "%PDF-1.7")
+	pdfPath := h.write(h.folder1, pdfName, "%PDF-1.7")
 	h.settle()
 	if upload := h.upload(pdfPath); upload.Status != StatusPending {
 		t.Fatalf("recorded without uploading: %+v", upload)
@@ -377,7 +390,7 @@ func TestMissingFileIsReportedAndUploadedWhenItReturns(t *testing.T) {
 	if upload := h.upload(pdfPath); upload.Status != StatusMissing || upload.Message != messageMissing {
 		t.Fatalf("%+v", upload)
 	}
-	write(t, h.folder1, pdfName, "%PDF-1.7")
+	h.write(h.folder1, pdfName, "%PDF-1.7")
 	h.settle()
 	if upload := h.upload(pdfPath); upload.Status != StatusUploaded {
 		t.Fatalf("returned file %+v", upload)
@@ -393,13 +406,86 @@ func TestFoldersAreReportedWhenMissingAndSubfoldersCanBeExcluded(t *testing.T) {
 	settings.Folder2 = filepath.Join(h.folder2, "absent")
 	settings.IncludeSubfolders = false
 	h.save(settings)
-	write(t, h.folder1, "nested/"+pdfName, "%PDF-1.7")
+	h.write(h.folder1, "nested/"+pdfName, "%PDF-1.7")
 	h.settle()
 	if got := len(h.service.received()); got != 0 {
 		t.Fatalf("uploaded from a subfolder: %d requests", got)
 	}
 	if problem := h.agent.State().Problems[settings.Folder2]; problem != folderMissing {
 		t.Fatalf("problems %v", h.agent.State().Problems)
+	}
+}
+
+func TestOnlyFilesSavedTodayAreUploaded(t *testing.T) {
+	h := newHarness(t)
+	today := h.write(h.folder1, xmlName, "<r/>")
+	yesterday := h.write(h.folder2, pdfName, "%PDF-1.7")
+	old := h.clock.AddDate(0, 0, -1)
+	os.Chtimes(yesterday, old, old)
+	h.settle()
+	requests := h.service.received()
+	if len(requests) != 1 || requests[0].path != "/api/jobs" {
+		t.Fatalf("got %d requests, want only today's XML", len(requests))
+	}
+	if h.upload(today).Status != StatusUploaded {
+		t.Fatal("today's file was not uploaded")
+	}
+	if _, recorded := h.uploads()[yesterday]; recorded {
+		t.Fatal("yesterday's file was recorded")
+	}
+	state := h.agent.State()
+	if len(state.Skipped) != 1 || state.Skipped[0].Path != yesterday || state.Skipped[0].Reason != reasonOld || state.SkippedTotal != 1 {
+		t.Fatalf("skipped %+v (total %d)", state.Skipped, state.SkippedTotal)
+	}
+	// Saving the file again today makes it today's file.
+	h.write(h.folder2, pdfName, "%PDF-1.7 corrected")
+	h.settle()
+	if h.upload(yesterday).Status != StatusUploaded || len(h.agent.State().Skipped) != 0 {
+		t.Fatalf("re-saved file: %+v", h.upload(yesterday))
+	}
+}
+
+func TestFileSavedJustBeforeMidnightIsStillUploaded(t *testing.T) {
+	h := newHarness(t)
+	h.clock = time.Date(h.clock.Year(), h.clock.Month(), h.clock.Day(), 23, 59, 57, 0, time.Local)
+	path := h.write(h.folder1, pdfName, "%PDF-1.7")
+	h.pass(0)
+	h.pass(11 * time.Second) // Now after midnight.
+	if upload := h.upload(path); upload.Status != StatusUploaded {
+		t.Fatalf("%+v", upload)
+	}
+}
+
+func TestFilesRecordedOnTheirDayAreNotReportedOrDroppedLater(t *testing.T) {
+	h := newHarness(t)
+	settings, _ := h.agent.Store.Settings(context.Background())
+	uploaded := h.write(h.folder1, xmlName, "<r/>")
+	h.settle()
+	withoutToken := settings
+	withoutToken.Token = ""
+	h.save(withoutToken)
+	pending := h.write(h.folder2, pdfName, "%PDF-1.7")
+	h.settle()
+	if h.upload(pending).Status != StatusPending {
+		t.Fatal("the PDF should wait for a token")
+	}
+
+	// The next day, after a restart, neither file is reported as old; the pending one is still sent.
+	h.clock = h.clock.AddDate(0, 0, 1)
+	h.agent = New(h.agent.Store, h.agent.Client, h.agent.Log, h.agent.TempDir)
+	h.agent.Now = func() time.Time { return h.clock }
+	h.save(settings)
+	for _, advance := range []time.Duration{0, 11 * time.Second} {
+		h.pass(advance)
+		if skipped := h.agent.State().Skipped; len(skipped) != 0 {
+			t.Fatalf("recorded files reported as skipped: %+v", skipped)
+		}
+	}
+	if h.upload(pending).Status != StatusUploaded || h.upload(uploaded).Attempts != 1 {
+		t.Fatalf("pending %+v, uploaded %+v", h.upload(pending), h.upload(uploaded))
+	}
+	if got := len(h.service.received()); got != 2 {
+		t.Fatalf("got %d requests, want 2", got)
 	}
 }
 

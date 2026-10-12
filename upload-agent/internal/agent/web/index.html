@@ -11,7 +11,7 @@
 <body>
   <header><span class="brand"><span class="mark">H</span> HyperQ <span class="muted" data-i18n="brand">/ Upload agent</span></span><span id="state" class="pill"></span></header>
   <main>
-    <div class="page-title"><p class="eyebrow" data-i18n="eyebrow">AUTOMATIC UPLOADS</p><h1 data-i18n="heading">Recordings go up on their own.</h1><p class="muted" data-i18n="description">The agent watches two folders and uploads each correctly named XML (as a ZIP) and source PDF once its size stops changing.</p></div>
+    <div class="page-title"><p class="eyebrow" data-i18n="eyebrow">AUTOMATIC UPLOADS</p><h1 data-i18n="heading">Recordings go up on their own.</h1><p class="muted" data-i18n="description">The agent watches two folders and uploads each correctly named XML (as a ZIP) and source PDF saved today, once its size stops changing.</p></div>
     <div class="grid">
       <form id="settings" class="card">
         <h2 data-i18n="settings">Settings</h2>
@@ -34,11 +34,11 @@
         <div id="counts" class="counts"></div>
         <p id="last-scan" class="hint"></p>
         <div id="problems"></div>
-        <p class="hint" data-i18n="rulesHint">Files are named patientName-yyyyMMdd-HHmmss-age岁-gender.xml or .pdf, for example 周海宁-20260930-103307-45岁-男.XML. Each file is uploaded once; a changed file is uploaded again as a new version.</p>
+        <p class="hint" data-i18n="rulesHint">Files are named patientName-yyyyMMdd-HHmmss-age岁-gender.xml or .pdf, for example 周海宁-20260930-103307-45岁-男.XML. Only files saved (created or modified) today are uploaded. Each file is uploaded once; a changed file is uploaded again as a new version.</p>
       </section>
     </div>
     <section class="card wide"><div class="section-title"><h2 data-i18n="uploads">Uploads</h2><button id="refresh" type="button" class="quiet" data-i18n="refresh">Refresh</button></div><p id="uploads-status" class="hint" role="status"></p><div id="uploads"></div></section>
-    <section class="card wide"><h2 data-i18n="skipped">Files not uploaded</h2><p class="hint" data-i18n="skippedHint">XML and PDF files in the watch folders that the agent will not upload as they are.</p><div id="skipped"></div></section>
+    <section class="card wide"><h2 data-i18n="skipped">Files not uploaded</h2><p class="hint" data-i18n="skippedHint">XML and PDF files in the watch folders that the agent will not upload as they are.</p><p id="skipped-total" class="hint"></p><div id="skipped"></div></section>
   </main>
   <footer><span>HyperQ <span data-i18n="footer">Upload agent</span></span><span id="version"></span></footer>
 </body>
