@@ -19,6 +19,7 @@ mvn -B -ntp verify                                   # compile, run all tests, p
 mvn -B -ntp test -Dtest=WorkflowIntegrationTest      # one test class
 mvn -B -ntp test -Dtest='WorkflowIntegrationTest#methodName'  # one test method
 node --check src/main/resources/static/app.js        # frontend syntax check (also i18n.js)
+python scripts/delivery_stub.py --port 8090          # local delivery endpoint; set DELIVERY_ENDPOINT=http://127.0.0.1:8090/exams
 ```
 
 On Windows: `./scripts/maven.ps1 -B -ntp verify` and `./scripts/start.ps1`. Release packaging uses `./scripts/build-release.ps1` (the `release` Maven profile builds into `target/release-build` without `application.properties`) and is verified by `./scripts/verify-release.ps1`. `./scripts/verify-reports.ps1` runs the real Windows analyzer/report bundles on saved BSPs.
