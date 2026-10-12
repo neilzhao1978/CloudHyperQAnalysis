@@ -33,7 +33,10 @@ try {
     $previousJavaHome = $env:JAVA_HOME
     try {
         $env:JAVA_HOME = $JdkDirectory
-        & mvn.cmd '-B' '-ntp' '-Prelease' 'clean' 'verify' *> $buildLog
+        $testSocketDirectory = Join-Path $projectDirectory 'target/java-sockets'
+        [IO.Directory]::CreateDirectory($testSocketDirectory) | Out-Null
+        & mvn.cmd '-B' '-ntp' '-Prelease' "-DargLine=-Djdk.net.unixdomain.tmpdir=`"$testSocketDirectory`"" `
+            'clean' 'verify' *> $buildLog
         if ($LASTEXITCODE -ne 0) { throw "Release build failed. See $buildLog" }
     } finally { $env:JAVA_HOME = $previousJavaHome }
     $jarPath = Join-Path $projectDirectory "target/release-build/workflow-api-$($pom.project.version).jar"

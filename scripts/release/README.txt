@@ -11,6 +11,8 @@ QUICK START
 4. Double-click start.cmd. Leave its console open and visit
    http://localhost:8080/ (or the PORT you configured). Press Ctrl+C to stop.
    Console logs are also saved to logs/service.log.
+   Java's temporary socket files use data\java-sockets to avoid startup
+   failures observed with the Windows system TEMP folder.
 
 INCLUDED
 - Java 27 runtime, application JAR, web interface, and database migrations.

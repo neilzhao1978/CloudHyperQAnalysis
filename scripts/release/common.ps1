@@ -1,6 +1,13 @@
 $ErrorActionPreference = 'Stop'
 $releaseDirectory = Split-Path $PSScriptRoot -Parent
 
+function Get-ReleaseJavaSocketDirectory {
+    # Avoid selector wakeup socket failures observed with the Windows system TEMP folder.
+    $directory = Join-Path $releaseDirectory 'data/java-sockets'
+    [IO.Directory]::CreateDirectory($directory) | Out-Null
+    return $directory
+}
+
 function Test-ReleaseRequirements {
     if (-not [Environment]::Is64BitOperatingSystem -or [Environment]::OSVersion.Version.Major -lt 10) {
         throw 'This package requires 64-bit Windows 10/11 or Windows Server 2016 or newer.'

@@ -18,6 +18,8 @@ New-Item -ItemType Directory -Path $verificationDirectory -Force | Out-Null
 $roots = @(Get-ChildItem -LiteralPath $verificationDirectory -Directory)
 if ($roots.Count -ne 1) { throw 'Expected one top-level release directory.' }
 $releaseDirectory = $roots[0].FullName
+. (Join-Path $releaseDirectory 'scripts/common.ps1')
+$javaSocketDirectory = Get-ReleaseJavaSocketDirectory
 
 # Exercise the exact inbox PowerShell version used by the double-click launchers.
 & "$env:SystemRoot/System32/WindowsPowerShell/v1.0/powershell.exe" -NoProfile -ExecutionPolicy Bypass `
@@ -76,7 +78,8 @@ $startInfo.RedirectStandardError = $true
 $startInfo.StandardOutputEncoding = [Text.Encoding]::UTF8
 $startInfo.StandardErrorEncoding = [Text.Encoding]::UTF8
 # H2 is an external verification fixture, not a deployment dependency or ZIP asset.
-foreach ($argument in @("-Dloader.path=$H2Jar", '-Dfile.encoding=UTF-8', '-cp', $jarPath,
+foreach ($argument in @("-Dloader.path=$H2Jar", '-Dfile.encoding=UTF-8',
+    "-Djdk.net.unixdomain.tmpdir=$javaSocketDirectory", '-cp', $jarPath,
     'org.springframework.boot.loader.launch.PropertiesLauncher',
     '--spring.config.location=classpath:/application.yml', '--app.worker-enabled=false',
     '--spring.datasource.url=jdbc:h2:mem:release_check;MODE=MySQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE',
@@ -119,8 +122,12 @@ try {
         -Body '{"username":"release-tester","password":"release-smoke-password-12345"}' -TimeoutSec 5
     $exams = Invoke-RestMethod -Uri "$baseUrl/api/exams/recent" -Headers @{Authorization = "Bearer $($login.accessToken)"} -TimeoutSec 5
     if ($exams.Count) { throw 'Isolated release database unexpectedly contains exams.' }
+    $delivery = Invoke-RestMethod -Uri "$baseUrl/api/deliveries" -Headers @{Authorization = "Bearer $($login.accessToken)"} -TimeoutSec 5
+    if ($delivery.enabled -or $delivery.waiting -ne 0 -or $delivery.retrying -ne 0 -or $delivery.recent.Count) {
+        throw 'Isolated release delivery state is not empty and disabled.'
+    }
     $null = Invoke-WebRequest -Method Post -Uri "$baseUrl/api/auth/logout" -Headers @{Authorization = "Bearer $($login.accessToken)"} -TimeoutSec 5
-    Write-Host 'PASS: bundled Java HTTP startup, migrations, login/logout, API authorization, and language resources with a restricted PATH and isolated H2 database.'
+    Write-Host 'PASS: bundled Java HTTP startup, migrations, login/logout, API authorization, exam delivery API, and language resources with a restricted PATH and isolated H2 database.'
 } finally {
     if ($started) {
         if (-not $process.HasExited) { $process.Kill($true); $process.WaitForExit() }
