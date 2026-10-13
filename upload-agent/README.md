@@ -1,6 +1,6 @@
 # HyperQ Upload Agent
 
-For clinic installation and everyday use, see the [Upload Agent user guide](../docs/upload-agent-guide.md).
+For clinic installation and everyday use, see the [Upload Agent user guide](../docs/upload-agent-guide.md) or the [Chinese Word installation manual](../docs/HyperQ客户端安装手册.docx).
 
 A Windows service for clinic computers that uploads recordings to the HyperQ analysis service automatically. It watches two folders. When a correctly named recording XML or source PDF saved today has stopped changing size, it uploads it with the organization ID and API token configured in its web UI at <http://localhost:9001>. An XML is zipped first, together with any `.ful` waveform files it references. A source PDF is uploaded as it is. Every upload is recorded in a local SQLite database, so each file is sent once and its outcome stays visible.
 

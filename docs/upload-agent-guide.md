@@ -1,5 +1,7 @@
 # HyperQ Upload Agent: installation and user guide
 
+Chinese Word manual: [HyperQ 客户端安装手册](HyperQ客户端安装手册.docx).
+
 The automatic upload client is **HyperQ Upload Agent**, a Windows service installed on the computer where recording XMLs, waveform files, and original PDFs are exported. It watches folders and sends files to CloudHyperQAnalysis. Analysis and report generation run on the server.
 
 ## Where to find it
