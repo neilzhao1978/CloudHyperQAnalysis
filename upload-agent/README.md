@@ -1,12 +1,14 @@
 # HyperQ Upload Agent
 
+For clinic installation and everyday use, see the [Upload Agent user guide](../docs/upload-agent-guide.md).
+
 A Windows service for clinic computers that uploads recordings to the HyperQ analysis service automatically. It watches two folders. When a correctly named recording XML or source PDF saved today has stopped changing size, it uploads it with the organization ID and API token configured in its web UI at <http://localhost:9001>. An XML is zipped first, together with any `.ful` waveform files it references. A source PDF is uploaded as it is. Every upload is recorded in a local SQLite database, so each file is sent once and its outcome stays visible.
 
 ![Upload agent web UI](docs/upload-agent.png)
 
 `docs/upload-agent.png` and `docs/upload-agent-zh.png` show the UI in English and Chinese with synthetic data. The UI follows the browser's language.
 
-It is a single executable with no installer and no runtime dependencies. It uses pure Go SQLite, so no C compiler is needed to build it.
+It is a single executable with no runtime dependencies, distributed with Windows installation and upgrade scripts. It uses pure Go SQLite, so no C compiler is needed to build it.
 
 ## Build the installer package
 
