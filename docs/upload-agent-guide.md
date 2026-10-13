@@ -89,6 +89,8 @@ PDFs may arrive before XMLs; the server stages them until the matching XML ident
 
 ## Confirm that uploads work
 
+The client displays the latest 20 upload records, newest registered record first, across all upload states. The database retains older history; status totals cover all records.
+
 Save or copy a valid XML, its waveforms, and its matching PDF into a watched folder. Wait for file stability, then check the client's upload list and the analysis server's exam/job list.
 
 | Client state | Meaning / action |

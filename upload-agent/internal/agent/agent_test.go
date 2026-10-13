@@ -418,6 +418,9 @@ func TestFoldersAreReportedWhenMissingAndSubfoldersCanBeExcluded(t *testing.T) {
 
 func TestOnlyFilesSavedTodayAreUploaded(t *testing.T) {
 	h := newHarness(t)
+	// Windows keeps a new file's real creation time when Chtimes backdates its modification.
+	// Use tomorrow as the test day so the backdated fixture is also old by creation time.
+	h.clock = h.clock.AddDate(0, 0, 1)
 	today := h.write(h.folder1, xmlName, "<r/>")
 	yesterday := h.write(h.folder2, pdfName, "%PDF-1.7")
 	old := h.clock.AddDate(0, 0, -1)

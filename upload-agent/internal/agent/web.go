@@ -234,7 +234,7 @@ func createEmptyFile(dir string) (string, error) {
 }
 
 func (w *Web) uploads(response http.ResponseWriter, request *http.Request) {
-	uploads, err := w.Agent.Store.Recent(request.Context(), 100)
+	uploads, err := w.Agent.Store.Recent(request.Context(), 20)
 	if err != nil {
 		writeError(response, err)
 		return

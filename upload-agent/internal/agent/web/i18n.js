@@ -33,7 +33,7 @@ const I18n = (() => {
     lastScan: ['Last scan {time}', '最近扫描：{time}'],
     noScan: ['Waiting for the first scan.', '等待首次扫描。'],
     rulesHint: ['Files are named patientName-yyyyMMdd-HHmmss-age岁-gender.xml or .pdf, for example 周海宁-20260930-103307-45岁-男.XML. Only files saved (created or modified) today are uploaded. Each file is uploaded once; a changed file is uploaded again as a new version.', '文件名格式为：姓名-yyyyMMdd-HHmmss-年龄岁-性别.xml 或 .pdf，例如 周海宁-20260930-103307-45岁-男.XML。只上传当天保存（创建或修改）的文件。每个文件只上传一次；文件内容变化后作为新版本再次上传。'],
-    uploads: ['Uploads', '上传记录'],
+    uploads: ['Latest 20 uploads', '最近 20 条上传记录'],
     refresh: ['Refresh', '刷新'],
     skipped: ['Files not uploaded', '未上传的文件'],
     skippedHint: ['XML and PDF files in the watch folders that the agent will not upload as they are.', '监视文件夹中不会按原样上传的 XML 和 PDF 文件。'],

@@ -93,6 +93,8 @@ Every request carries `Authorization: Bearer <token>` and the form field `orgId`
 
 ## Upload states
 
+The upload list shows only the latest 20 records, newest registered record first, including pending and failed uploads. Older records stay in the local database for deduplication, retries, and status totals.
+
 | State | Meaning |
 | --- | --- |
 | Queued, Uploading | Found and about to be sent, or being sent. |
