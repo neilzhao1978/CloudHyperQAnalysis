@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Stub endpoint for HyperQ exam delivery.
 
-Shows every delivery summary on the screen, logs received JSON at DEBUG level
+Shows every delivery summary on the screen, logs request headers and received JSON at DEBUG level
 in the log file, then acknowledges it the way the service expects:
 
     {"status": "OK", "examId": "<exam.id from the request>"}
@@ -15,7 +15,7 @@ Options let you exercise the service's retry handling: --token requires the
 DELIVERY_TOKEN bearer token, --fail-first N answers HTTP 503 to the first N
 deliveries, and --reply reject|error makes every delivery fail.
 
-The log contains patient details and signed download URLs; keep it private.
+The log contains request headers (including tokens), patient details and signed download URLs; keep it private.
 Uses only the Python standard library (Python 3.8 or newer).
 """
 import argparse
@@ -70,6 +70,13 @@ def summarize(payload):
 class DeliveryHandler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     server_version = "HyperQDeliveryStub/1.0"
+
+    def parse_request(self):
+        accepted = super().parse_request()
+        if accepted:
+            LOG.debug("HTTP request headers for %s from %s:\n%s", self.requestline, self.client_address[0],
+                      json.dumps(list(self.headers.items()), ensure_ascii=False, indent=2))
+        return accepted
 
     def do_GET(self):
         self.send_json(200, {"status": "OK", "message": "HyperQ delivery stub is running. POST deliveries here."})

@@ -213,7 +213,7 @@ Invoke-RestMethod -Method Post `
 | `--log <路径>` | 指定日志文件，默认 `logs/delivery-stub.log` |
 | `Ctrl+C` | 停止 Stub |
 
-Stub 的完整合法请求 JSON 以 DEBUG 写入日志文件，摘要和响应以 INFO 记录；文件记录 DEBUG 及以上，控制台显示 INFO 及以上。
+Stub 的 HTTP 请求头和完整合法请求 JSON 以 DEBUG 写入日志文件，摘要和响应以 INFO 记录；文件记录 DEBUG 及以上，控制台显示 INFO 及以上。请求头在令牌和正文校验之前记录，包含 GET 请求和被拒绝的投递，保留同名重复请求头；日志可能包含 Authorization 中的令牌，请妥善保管。
 
 以下只是 Stub 的行为，**不是生产接收端已具备的能力**：
 
