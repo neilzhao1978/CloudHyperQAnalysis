@@ -35,6 +35,6 @@ Keep credentials in environment variables. Do not commit patient recordings, tok
 
 Recording XML filenames must follow `patientName-yyyyMMdd-HHmmss-age岁-gender.xml`, such as `郭四姣-20260930-115403-51岁-女.xml`. Use the filename for exam demographics. Store COS artifacts under the organization ID and the filename stem.
 
-Source PDFs follow the same format with `.pdf`. Stage them in `WORK_DIRECTORY/pending-pdfs` until an XML with the exact same filename stem identifies their type; record stored PDFs as `INPUT` artifacts. PDF access stays with the PDF uploader and organization.
+Source PDFs follow the same format with `.pdf`. Stage them in `WORK_DIRECTORY/pending-pdfs` until an XML with the exact same filename stem identifies their type; record stored current PDFs as `INPUT` artifacts. Keep one logical PDF per exam/uploader/exact stem, reuse identical current bytes, and replace changed bytes while retaining private version history. Only current versions participate in exam completion and delivery. PDF access stays with the PDF uploader and organization.
 
 Each distinct XML recording has its own exam, regardless of patient/date/type or upload order. Identical XML/waveform reuploads by the same user in the same organization reuse the existing exam/job. Never discard an earlier recording or combine Rest and Stress exams. Queue each exam only after analysis outputs and its exact-stem source PDF are stored. Organization CRUD is admin-only; preserve referenced organizations and their patient/token data.

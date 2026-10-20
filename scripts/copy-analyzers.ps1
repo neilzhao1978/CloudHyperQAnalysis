@@ -1,6 +1,7 @@
 param(
     [string]$StressSource = 'E:\git\StressILSpy',
     [string]$RestSource = 'E:\git\RestILSpy',
+    [ValidateSet('all', 'stress', 'rest')][string]$PackageType = 'all',
     [switch]$RefreshManifest,
     [switch]$RuntimeOnly,
     [string]$RuntimeDestination,
@@ -74,10 +75,15 @@ if ($RuntimeOnly) {
     return
 }
 $manifest = @()
+$previousManifest = @(Get-Content -LiteralPath (Join-Path $projectDirectory 'executables/manifest.json') -Raw | ConvertFrom-Json)
+if ($PackageType -ne 'all') {
+    $manifest = @($previousManifest | Where-Object { $_.package -ne $PackageType })
+}
 foreach ($package in @(
     @{ Type = 'stress'; Root = $StressSource; Exe = 'HyperQAnalysisCli.exe'; ReportExe = 'HyperQReportCli.exe'; GuiExe = 'HyperQAnalysis.exe'; Template = 'Sprint_template.xlsx' },
     @{ Type = 'rest'; Root = $RestSource; Exe = 'HyperQAnalysisRestCli.exe'; ReportExe = 'HyperQReportRestCli.exe'; GuiExe = 'HyperQAnalysisRest.exe'; Template = 'Rprint_template.xlsx' }
 )) {
+    if ($PackageType -ne 'all' -and $package.Type -ne $PackageType) { continue }
     $candidates = Get-ChildItem -LiteralPath (Join-Path $package.Root 'bin') -Recurse -File -Filter $package.Exe |
         Where-Object { $_.DirectoryName -match '\\x86\\(Debug|Release)\\net48$' } |
         Sort-Object LastWriteTime -Descending
@@ -118,5 +124,10 @@ foreach ($package in @(
     }
     Write-Host "Copied $($package.Type) from $($selected.DirectoryName)"
 }
+$positions = @{}
+foreach ($entry in $previousManifest) { $positions[$entry.file] = $positions.Count }
+$manifest = @($manifest | Sort-Object @{ Expression = {
+    if ($positions.ContainsKey($_.file)) { $positions[$_.file] } else { [int]::MaxValue }
+} }, file)
 $manifest | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $projectDirectory 'executables/manifest.json') -Encoding utf8
 Write-Host "Verified $($manifest.Count) executable-package files."

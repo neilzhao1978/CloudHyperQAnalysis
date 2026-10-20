@@ -9,6 +9,11 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.DigestInputStream;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.io.OutputStream;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -59,7 +64,10 @@ public class PdfService {
                     throw new ApiException(HttpStatus.BAD_REQUEST, "The uploaded file is not a PDF.");
                 }
             }
-            pdfs.insert(id, user.username(), name, Files.size(pdf), examId, orgId, user.admin(), metadata);
+            var submission = pdfs.insert(id, user.username(), name, Files.size(pdf), fingerprint(pdf),
+                    examId, orgId, user.admin(), metadata);
+            if (submission.reused()) JobService.deleteDirectory(directory);
+            id = submission.id();
         } catch (Exception e) {
             JobService.deleteDirectory(directory);
             throw e;
@@ -86,10 +94,11 @@ public class PdfService {
             // Any remaining claim belongs to an interrupted previous attempt. Each attempt uses a new COS key.
             pdfs.recoverInterrupted();
             for (String id : pdfs.readyIds()) pdfs.claim(id).ifPresent(this::store);
+            for (String version : pdfs.readyVersionIds()) pdfs.claimVersion(version).ifPresent(this::store);
             for (var pdf : pdfs.localCleanup()) {
                 try {
-                    JobService.deleteDirectory(directory(pdf.id()));
-                    pdfs.locallyDeleted(pdf.id());
+                    JobService.deleteDirectory(directory(pdf.stagingId()));
+                    pdfs.locallyDeleted(pdf.id(), pdf.stagingId());
                 } catch (Exception e) { LOG.warn("Local cleanup is required for PDF {}", pdf.id()); }
             }
         } catch (Exception e) {
@@ -102,7 +111,7 @@ public class PdfService {
 
     private void store(PdfRepository.UploadPlan plan) {
         try {
-            Path file = directory(plan.pdf().id()).resolve(plan.pdf().fileName());
+            Path file = directory(plan.pdf().stagingId()).resolve(plan.pdf().fileName());
             if (!Files.isRegularFile(file) || Files.size(file) != plan.pdf().sizeBytes()) {
                 throw new IOException("Staged PDF is missing or incomplete.");
             }
@@ -117,6 +126,16 @@ public class PdfService {
 
     private Path directory(String id) {
         return properties.workDirectory().toAbsolutePath().normalize().resolve("pending-pdfs").resolve(id);
+    }
+
+    private String fingerprint(Path file) throws IOException {
+        try {
+            var digest = MessageDigest.getInstance("SHA-256");
+            try (var input = new DigestInputStream(Files.newInputStream(file), digest)) {
+                input.transferTo(OutputStream.nullOutputStream());
+            }
+            return HexFormat.of().formatHex(digest.digest());
+        } catch (NoSuchAlgorithmException e) { throw new IllegalStateException(e); }
     }
 
     public List<PdfRepository.PdfUpload> list(Identity user) { return pdfs.list(user.username(), user.orgId(), user.admin()); }
@@ -140,5 +159,18 @@ public class PdfService {
         var artifact = jobs.artifacts(pdf.jobId()).stream().filter(a -> a.id().equals(id)).findFirst()
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "PDF artifact not found."));
         return storage.downloadUrl(artifact.objectKey());
+    }
+
+    public List<PdfRepository.PdfVersion> versions(String id, Identity user) {
+        get(id, user);
+        return pdfs.versions(id);
+    }
+
+    public URI downloadVersion(String id, String versionId, Identity user) {
+        var current = get(id, user);
+        if (current.stagingId().equals(versionId)) return download(id, user);
+        String key = pdfs.versionObjectKey(id, versionId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Stored PDF version not found."));
+        return storage.downloadUrl(key);
     }
 }

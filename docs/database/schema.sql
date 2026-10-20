@@ -1,7 +1,8 @@
--- HyperQ Workflow: MySQL schema snapshot through Flyway V17
+-- HyperQ Workflow: MySQL schema snapshot through Flyway V19
 -- Base exported at: 2026-10-12T06:48:49.075163600Z
 -- Base source MySQL: 8.0.37; live Flyway: V16
 -- Updated on 2026-10-12 with exam_delivery from V17__exam_delivery.sql.
+-- Updated on 2026-10-20 with source PDF version fields/table/index from V18/V19.
 -- Schema only: no table data, database names, or connection credentials.
 -- Live AUTO_INCREMENT counters are omitted.
 -- Tables are ordered by foreign-key dependencies.
@@ -185,12 +186,16 @@ CREATE TABLE `uploaded_pdf` (
   `status` varchar(16) COLLATE utf8mb4_unicode_ci NOT NULL,
   `job_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `analysis_type` varchar(10) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `created_at` timestamp(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+  `created_at` timestamp(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   `error_message` varchar(1000) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `attempt_key` varchar(1024) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `retry_at` datetime(6) DEFAULT NULL,
   `local_deleted` tinyint(1) NOT NULL DEFAULT '0',
+  `content_sha256` char(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `staging_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `stem_sha256` char(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_pdf_source` (`exam_id`,`username`,`stem_sha256`),
   KEY `job_id` (`job_id`),
   KEY `idx_pdf_match` (`exam_id`,`recording_time`),
   KEY `idx_pdf_owner` (`username`,`created_at`),
@@ -200,6 +205,33 @@ CREATE TABLE `uploaded_pdf` (
   CONSTRAINT `uploaded_pdf_ibfk_3` FOREIGN KEY (`job_id`) REFERENCES `analysis_job` (`id`),
   CONSTRAINT `ck_uploaded_pdf_status` CHECK ((`status` in (_utf8mb4'WAITING_XML',_utf8mb4'UPLOADING',_utf8mb4'STORED',_utf8mb4'RETRY',_utf8mb4'DISCARDED'))),
   CONSTRAINT `ck_uploaded_pdf_type` CHECK ((`analysis_type` in (_utf8mb4'REST',_utf8mb4'STRESS')))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Table: uploaded_pdf_version (from Flyway V18)
+CREATE TABLE `uploaded_pdf_version` (
+  `version_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `pdf_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `file_name` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `size_bytes` bigint NOT NULL,
+  `content_sha256` char(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `status` varchar(16) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `job_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `analysis_type` varchar(10) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` timestamp(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  `archived_at` timestamp(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  `error_message` varchar(1000) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `attempt_key` varchar(1024) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `retry_at` datetime(6) DEFAULT NULL,
+  `local_deleted` tinyint(1) NOT NULL DEFAULT '0',
+  `object_key` varchar(1024) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `object_url` varchar(2048) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  PRIMARY KEY (`version_id`),
+  KEY `idx_pdf_version_parent` (`pdf_id`,`created_at`),
+  KEY `idx_pdf_version_queue` (`status`,`retry_at`),
+  CONSTRAINT `fk_pdf_version_parent` FOREIGN KEY (`pdf_id`) REFERENCES `uploaded_pdf` (`id`),
+  CONSTRAINT `fk_pdf_version_job` FOREIGN KEY (`job_id`) REFERENCES `analysis_job` (`id`),
+  CONSTRAINT `ck_pdf_version_status` CHECK ((`status` in (_utf8mb4'WAITING_XML',_utf8mb4'UPLOADING',_utf8mb4'STORED',_utf8mb4'RETRY',_utf8mb4'DISCARDED'))),
+  CONSTRAINT `ck_pdf_version_type` CHECK ((`analysis_type` in (_utf8mb4'REST',_utf8mb4'STRESS')))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 SET character_set_client = @hyperq_ddl_character_set_client;

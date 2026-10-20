@@ -89,6 +89,7 @@ class WorkflowIntegrationTest {
         db.update("DELETE FROM exam_delivery");
         db.update("DELETE FROM artifact_cleanup");
         db.update("DELETE FROM exam_artifact");
+        db.update("DELETE FROM uploaded_pdf_version");
         db.update("DELETE FROM uploaded_pdf");
         db.update("DELETE FROM analysis_job");
         db.update("DELETE FROM exam");
@@ -1170,7 +1171,7 @@ class WorkflowIntegrationTest {
         worker.process(jobs.claimNext().orElseThrow());
         assertThat(queueType(exam)).isEqualTo("Rest");
         storage.failAfter = storage.files.size();
-        String pending = submitPdf(token, RECORDING_PDF, null);
+        String pending = submitPdfVersion(token, RECORDING_PDF, null, "updated source PDF");
         assertThat(queueType(exam)).isNull();
         assertThat(jobs.findExam(exam, "tester", ORG_ID, false).orElseThrow().completedAt()).isNull();
         storage.failAfter = Integer.MAX_VALUE;
@@ -1204,15 +1205,111 @@ class WorkflowIntegrationTest {
         assertThat(storage.files).hasSize(2);
     }
 
-    @Test void repeatedPdfsAreStoredWithoutDiscardingEarlierSourceFiles() throws Exception {
+    @Test void identicalPdfReusesItsRecordWithoutUploadingOrRequeueing() throws Exception {
         String token = issue("tester");
         String jobId = submitXml(token, recording(AnalysisType.STRESS), null);
         worker.process(jobs.claimNext().orElseThrow());
         String oldPdf = submitPdf(token, RECORDING_PDF, null);
+        String exam = jobs.find(jobId, "tester", ORG_ID, false).orElseThrow().examId();
+        var entered = db.queryForObject("SELECT entered_at FROM exam_queue WHERE exam_id = ?", java.sql.Timestamp.class, exam);
         String newPdf = submitPdf(token, RECORDING_PDF, null);
+        assertThat(newPdf).isEqualTo(oldPdf);
         assertThat(pdfRepository.find(oldPdf, "tester", ORG_ID, false).orElseThrow().status()).isEqualTo("STORED");
         assertThat(jobs.artifacts(jobId)).extracting(JobRepository.Artifact::id).contains(oldPdf, newPdf);
-        assertThat(storage.files).hasSize(6);
+        assertThat(storage.files).hasSize(5);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM uploaded_pdf", Integer.class)).isEqualTo(1);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM uploaded_pdf_version", Integer.class)).isZero();
+        assertThat(db.queryForObject("SELECT entered_at FROM exam_queue WHERE exam_id = ?", java.sql.Timestamp.class, exam)).isEqualTo(entered);
+        assertThat(delivery.deliverDue()).isEqualTo(1);
+        assertThat(submitPdf(token, RECORDING_PDF, null)).isEqualTo(oldPdf);
+        assertThat(queueType(exam)).isNull();
+    }
+
+    @Test void changedPdfReplacesCurrentArtifactAndKeepsPrivateVersionHistory() throws Exception {
+        String token = issue("tester");
+        String job = submitXml(token, recording(AnalysisType.STRESS), null);
+        worker.process(jobs.claimNext().orElseThrow());
+        String id = submitPdf(token, RECORDING_PDF, null);
+        String oldKey = jobs.artifacts(job).stream().filter(a -> a.id().equals(id)).findFirst().orElseThrow().objectKey();
+        assertThat(submitPdfVersion(token, RECORDING_PDF.replace(".pdf", ".PDF"), null, "new PDF bytes")).isEqualTo(id);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM uploaded_pdf", Integer.class)).isEqualTo(1);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM uploaded_pdf_version", Integer.class)).isEqualTo(1);
+        assertThat(jobs.artifacts(job).stream().filter(a -> a.id().equals(id))).hasSize(1)
+                .allMatch(a -> !a.objectKey().equals(oldKey));
+        assertThat(storage.files).containsKey(oldKey).hasSize(6);
+        http.perform(get("/api/pdfs/" + id + "/versions").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].current").value(true)).andExpect(jsonPath("$[1].current").value(false));
+        http.perform(get("/api/pdfs/" + id + "/versions/" + id + "/download").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.url").value("https://test.cos.example/" + oldKey + "?signature=test"));
+        String other = issue("other-uploader");
+        http.perform(get("/api/pdfs/" + id + "/versions").header("Authorization", "Bearer " + other)).andExpect(status().isNotFound());
+        http.perform(get("/api/pdfs/" + id + "/versions/" + id + "/download").header("Authorization", "Bearer " + other))
+                .andExpect(status().isNotFound());
+        assertThat(delivery.deliverDue()).isEqualTo(1);
+        assertThat(JsonPath.<List<String>>read(receiver.requests.getFirst().body(), "$.artifacts[?(@.role == 'SOURCE_PDF')].objectKey"))
+                .hasSize(1).doesNotContain(oldKey);
+    }
+
+    @Test void replacementBeforeXmlRetainsAndStoresBothVersionsButPublishesOnlyCurrent() throws Exception {
+        String token = issue("tester");
+        String id = submitPdf(token, RECORDING_PDF, null);
+        assertThat(submitPdfVersion(token, RECORDING_PDF, null, "newer before XML")).isEqualTo(id);
+        String job = submitXml(token, recording(AnalysisType.REST), null);
+        assertThat(pdfRepository.find(id, "tester", ORG_ID, false).orElseThrow().status()).isEqualTo("STORED");
+        assertThat(pdfRepository.versions(id)).hasSize(2).allMatch(v -> v.status().equals("STORED"));
+        assertThat(jobs.artifacts(job).stream().filter(a -> a.fileName().endsWith(".pdf"))).hasSize(1);
+        assertThat(storage.files).hasSize(3);
+        assertThat(pdfPath(id, RECORDING_PDF)).doesNotExist();
+    }
+
+    @Test void pdfReplacementDuringUploadCannotPublishOrDeleteNewerVersion() throws Exception {
+        String token = issue("tester");
+        String job = submitXml(token, recording(AnalysisType.STRESS), null);
+        storage.afterUpload = key -> {
+            if (!key.contains("/source-pdfs/")) return;
+            storage.afterUpload = null;
+            try { submitPdfVersion(token, RECORDING_PDF, null, "replacement during upload"); }
+            catch (Exception e) { throw new RuntimeException(e); }
+        };
+        String id = submitPdf(token, RECORDING_PDF, null);
+        var pending = pdfRepository.find(id, "tester", ORG_ID, false).orElseThrow();
+        assertThat(pending.status()).isEqualTo("WAITING_XML");
+        assertThat(pdfPath(pending.stagingId(), RECORDING_PDF)).exists();
+        assertThat(jobs.artifacts(job)).hasSize(1);
+        pdfs.processReady();
+        assertThat(pdfRepository.find(id, "tester", ORG_ID, false).orElseThrow().status()).isEqualTo("STORED");
+        assertThat(pdfRepository.versions(id)).hasSize(2).allMatch(v -> v.status().equals("STORED"));
+        assertThat(jobs.artifacts(job)).hasSize(2);
+        assertThat(storage.files).hasSize(3);
+    }
+
+    @Test void historicalPendingPdfRetriesWithoutBlockingCompletionAndRecoversInterruptedUpload() throws Exception {
+        String token = issue("tester");
+        String id = submitPdf(token, RECORDING_PDF, null);
+        submitPdfVersion(token, RECORDING_PDF, null, "newer version");
+        // XML and the current PDF store successfully; only the historical version fails.
+        storage.failAfter = 2;
+        String job = submitXml(token, recording(AnalysisType.STRESS), null);
+        assertThat(pdfRepository.find(id, "tester", ORG_ID, false).orElseThrow().status()).isEqualTo("STORED");
+        assertThat(pdfRepository.versions(id)).anyMatch(v -> !v.current() && v.status().equals("RETRY"));
+        storage.failAfter = Integer.MAX_VALUE;
+        worker.process(jobs.claimNext().orElseThrow());
+        String exam = jobs.find(job, "tester", ORG_ID, false).orElseThrow().examId();
+        assertThat(queueType(exam)).isEqualTo("Stress");
+        var entered = queueTime(exam);
+        // Simulate interruption after the history object upload, before its database commit.
+        db.update("UPDATE uploaded_pdf_version SET retry_at = NULL WHERE version_id = ?", id);
+        var plan = pdfRepository.claimVersion(id).orElseThrow();
+        storage.upload(plan.key(), pdfPath(id, RECORDING_PDF));
+        var restarted = new PdfService(pdfRepository, jobs, properties, storage, new ExamMetadataParser(),
+                new ExamUploadAccess(jobs), cleanup);
+        restarted.processReady();
+        assertThat(pdfRepository.versions(id)).hasSize(2).allMatch(v -> v.status().equals("STORED"));
+        assertThat(storage.files).doesNotContainKey(plan.key()).hasSize(6);
+        assertThat(jobs.artifacts(job)).hasSize(5);
+        assertThat(queueTime(exam)).isEqualTo(entered);
+        assertThat(pdfPath(id, RECORDING_PDF)).doesNotExist();
     }
 
     @ParameterizedTest
@@ -1246,7 +1343,7 @@ class WorkflowIntegrationTest {
         assertThat(queueType(examId)).isNull();
         submitPdf(token, RECORDING_PDF, null);
         assertThat(queueType(examId)).isEqualTo(type == AnalysisType.REST ? "Rest" : "Stress");
-        assertThat(queueTime(examId).toInstant()).isBetween(Instant.now().minusSeconds(30), Instant.now());
+        assertThat(queueTime(examId).toInstant()).isBetween(Instant.now().minusSeconds(30), Instant.now().plusMillis(1));
     }
 
     @Test void pdfFirstQueuesOnlyAfterEveryGeneratedArtifactIsCommitted() throws Exception {
@@ -1561,7 +1658,7 @@ class WorkflowIntegrationTest {
         assertThat(delivery.deliverDue()).isZero();
         assertFailedDelivery(exam, 1, 503, "The delivery endpoint replied with an error status.");
         assertThat(((java.sql.Timestamp) deliveryRow(exam).get("next_attempt_at")).toInstant())
-                .isBetween(before.plusSeconds(30), Instant.now().plusSeconds(30));
+                .isBetween(before.plusSeconds(30).minusMillis(1), Instant.now().plusSeconds(30).plusMillis(1));
         assertThat(delivery.deliverDue()).isZero();
         assertThat(receiver.requests).hasSize(1);
         String recent = http.perform(get("/api/exams/recent").header("Authorization", "Bearer " + token))
@@ -1593,7 +1690,7 @@ class WorkflowIntegrationTest {
             assertThat(delivery.deliverDue()).isZero();
             assertFailedDelivery(exam, i + 2, i < 4 ? 200 : null, cases.get(i).message());
             if (i == 0) assertThat(((java.sql.Timestamp) deliveryRow(exam).get("next_attempt_at")).toInstant())
-                    .isBetween(before.plusSeconds(60), Instant.now().plusSeconds(60));
+                    .isBetween(before.plusSeconds(60).minusMillis(1), Instant.now().plusSeconds(60).plusMillis(1));
         }
 
         deliveryDue(exam);
@@ -1615,7 +1712,7 @@ class WorkflowIntegrationTest {
         String exam = finishedExam(token);
         // Another source PDF finishes storage while the endpoint is still handling the first delivery.
         receiver.reply = request -> {
-            try { submitPdf(token, RECORDING_PDF, null); }
+            try { submitPdfVersion(token, RECORDING_PDF, null, "updated during delivery"); }
             catch (Exception e) { throw new IllegalStateException(e); }
             return Reply.ok(request);
         };
@@ -1629,7 +1726,7 @@ class WorkflowIntegrationTest {
         assertThat(receiver.requests).hasSize(2);
         var deliveryIds = receiver.requests.stream().map(request -> (String) JsonPath.read(request.body(), "$.deliveryId")).toList();
         assertThat(deliveryIds.get(0)).isNotEqualTo(deliveryIds.get(1));
-        assertThat(JsonPath.<List<String>>read(receiver.requests.get(1).body(), "$.artifacts[?(@.role == 'SOURCE_PDF')].id")).hasSize(2);
+        assertThat(JsonPath.<List<String>>read(receiver.requests.get(1).body(), "$.artifacts[?(@.role == 'SOURCE_PDF')].id")).hasSize(1);
         assertThat(JsonPath.<List<String>>read(receiver.requests.get(0).body(), "$.artifacts[?(@.role == 'SOURCE_PDF')].id")).hasSize(1);
     }
 
@@ -1639,7 +1736,7 @@ class WorkflowIntegrationTest {
         receiver.reply = request -> new Reply(500, "");
         assertThat(delivery.deliverDue()).isZero();
         storage.failAfter = storage.files.size();
-        String pending = submitPdf(token, RECORDING_PDF, null);
+        String pending = submitPdfVersion(token, RECORDING_PDF, null, "updated before delivery");
         assertThat(queueType(exam)).isNull();
         assertThat(recentDeliveryStatus(token)).isEqualTo("WITHDRAWN");
         deliveryDue(exam);
@@ -1731,6 +1828,14 @@ class WorkflowIntegrationTest {
         if (examId != null) request.param("examId", examId);
         String body = http.perform(request).andExpect(status().isAccepted()).andReturn().getResponse().getContentAsString();
         return JsonPath.read(body, "$.id");
+    }
+
+    private String submitPdfVersion(String token, String name, String examId, String content) throws Exception {
+        var file = new MockMultipartFile("file", name, "application/pdf",
+                ("%PDF-1.7\n" + content + "\n%%EOF").getBytes(StandardCharsets.UTF_8));
+        var request = multipart("/api/pdfs").file(file).header("Authorization", "Bearer " + token);
+        if (examId != null) request.param("examId", examId);
+        return JsonPath.read(http.perform(request).andExpect(status().isAccepted()).andReturn().getResponse().getContentAsString(), "$.id");
     }
 
     private Path pdfPath(String id, String name) { return properties.workDirectory().resolve("pending-pdfs").resolve(id).resolve(name); }

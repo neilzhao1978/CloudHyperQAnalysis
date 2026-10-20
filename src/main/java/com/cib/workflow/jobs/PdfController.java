@@ -35,4 +35,15 @@ public class PdfController {
     public Map<String, URI> download(@PathVariable String id, @AuthenticationPrincipal Identity user) {
         return Map.of("url", pdfs.download(id, user));
     }
+
+    @GetMapping("/{id}/versions")
+    public List<PdfRepository.PdfVersion> versions(@PathVariable String id, @AuthenticationPrincipal Identity user) {
+        return pdfs.versions(id, user);
+    }
+
+    @GetMapping("/{id}/versions/{versionId}/download")
+    public Map<String, URI> downloadVersion(@PathVariable String id, @PathVariable String versionId,
+                                          @AuthenticationPrincipal Identity user) {
+        return Map.of("url", pdfs.downloadVersion(id, versionId, user));
+    }
 }
