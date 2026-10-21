@@ -5,10 +5,12 @@ I18n.apply();
 let token = '';
 let refreshTimer;
 let refreshing = false;
+let workspaceRevision = 0;
 let exams = [];
 let organizations = [];
 let deliveryOverview = null;
 const retryingJobs = new Set();
+const retryMessages = new Map();
 
 async function api(path, options = {}) {
   const headers = new Headers(options.headers || {});
@@ -24,6 +26,9 @@ async function api(path, options = {}) {
 
 function reset(message = '') {
   clearInterval(refreshTimer);
+  workspaceRevision++;
+  retryingJobs.clear();
+  retryMessages.clear();
   token = '';
   $('token').value = '';
   $('issued-tokens').replaceChildren();
@@ -378,37 +383,81 @@ function renderRecording(view) {
   const time = job.recordingTime ? ` · ${new Date(job.recordingTime).toLocaleTimeString(I18n.locale)}` : '';
   const duration = job.analysisDurationMs == null ? '' : ` · ${t('analysisDuration', { duration: formatDuration(job.analysisDurationMs) })}`;
   const attempts = job.attemptCount ? ` · ${t('analysisAttempts', { count: job.attemptCount })}` : '';
-  info.append(element('div', 'job-name', `${t('recordingHeading', { type })}${time}`), element('div', 'job-meta', `${job.originalName}${duration}${attempts}`));
+  const xml = view.inputs.find(input => /\.xml$/i.test(input.fileName));
+  info.append(element('div', 'job-name', `${t('recordingHeading', { type })}${time}`),
+    element('div', 'job-file', t(xml ? 'xmlFileName' : 'uploadedFileName', { filename: xml?.fileName || job.originalName })),
+    element('div', 'job-meta', `${t('uploadedPackageName', { filename: job.originalName })}${duration}${attempts}`));
   header.append(info, element('span', `job-state ${job.status}`, t(`status${job.status}`)));
-  const details = element('div', 'job-details', I18n.error(job.errorMessage || ''));
+  const details = element('div', 'job-details', '');
+  if (job.errorMessage) details.append(element('p', 'job-error', I18n.error(job.errorMessage)));
+  if (!retryingJobs.has(job.id) && job.status !== 'FAILED' && job.status !== 'QUEUED') retryMessages.delete(job.id);
+  const message = retryMessages.get(job.id);
+  const feedback = element('p', message?.error ? 'job-feedback error' : 'job-feedback hint', message?.text || '');
+  feedback.setAttribute('role', 'status');
+  feedback.hidden = !message;
+  details.append(feedback);
   if (job.status === 'RETRY' && job.retryAt) details.append(element('p', 'hint',
     t('nextRetry', { time: new Date(job.retryAt).toLocaleString(I18n.locale) })));
+  const actions = element('div', 'job-actions', '');
   if (job.status === 'FAILED') {
-    const retry = element('button', 'secondary', t('retryAnalysis'));
+    const retry = element('button', 'secondary', t(retryingJobs.has(job.id) ? 'queuingAnalysis' : 'retryAnalysis'));
+    retry.type = 'button';
     retry.disabled = retryingJobs.has(job.id);
     retry.addEventListener('click', async () => {
+      if (retryingJobs.has(job.id)) return;
+      const activeToken = token;
       retryingJobs.add(job.id);
+      retryMessages.delete(job.id);
       retry.disabled = true;
+      retry.textContent = t('queuingAnalysis');
+      feedback.hidden = false;
+      feedback.className = 'job-feedback hint';
+      feedback.textContent = t('queuingAnalysis');
       try {
-        await api(`/api/jobs/${job.id}/retry`, { method: 'POST' });
-        await refreshWorkspace();
+        const updated = await api(`/api/jobs/${job.id}/retry`, { method: 'POST' });
+        if (activeToken !== token) return;
+        // Apply the server's response immediately. A poll already in flight must
+        // not replace it with a snapshot captured before this retry.
+        workspaceRevision++;
+        retryingJobs.delete(job.id);
+        retryMessages.set(job.id, { text: t('analysisRetryQueued'), error: false });
+        const current = document.querySelector(`[data-job-id="${job.id}"]`);
+        if (current) current.replaceWith(renderRecording(updated));
         $('exams-status').textContent = t('analysisRetryQueued');
-      } catch (error) { $('exams-status').textContent = I18n.error(error.message); }
-      finally { retryingJobs.delete(job.id); retry.disabled = false; }
+      } catch (error) {
+        if (activeToken !== token) return;
+        const message = I18n.error(error.message);
+        retryMessages.set(job.id, { text: message, error: true });
+        // A poll may have replaced this row while the request was pending.
+        const current = document.querySelector(`[data-job-id="${job.id}"] .job-feedback`);
+        if (current) { current.textContent = message; current.className = 'job-feedback error'; current.hidden = false; }
+        $('exams-status').textContent = message;
+      } finally {
+        if (activeToken === token) {
+          retryingJobs.delete(job.id);
+          const current = document.querySelector(`[data-job-id="${job.id}"] .retry-analysis`);
+          if (current) { current.disabled = false; current.textContent = t('retryAnalysis'); }
+        }
+      }
     });
-    details.append(retry);
+    retry.classList.add('retry-analysis');
+    actions.append(retry);
   }
   for (const input of view.inputs) {
     const isXml = /\.xml$/i.test(input.fileName);
     const button = element('button', 'secondary', t(isXml ? 'downloadXml' : 'downloadSourcePdf'));
+    button.type = 'button';
     button.addEventListener('click', () => downloadArtifact(`/api/jobs/${job.id}/inputs/${input.id}/download`));
-    details.append(button);
+    actions.append(button);
   }
   for (const output of view.outputs) {
     const button = element('button', 'secondary', t('downloadFile', { filename: output.fileName }));
+    button.type = 'button';
     button.addEventListener('click', () => downloadArtifact(`/api/jobs/${job.id}/outputs/${output.id}/download`));
-    details.append(button);
+    actions.append(button);
   }
+  details.append(actions);
+  row.dataset.jobId = job.id;
   row.append(header, details);
   return row;
 }
@@ -491,15 +540,18 @@ async function refreshWorkspace() {
   if (!token || refreshing) return;
   refreshing = true;
   const activeToken = token;
+  const revision = workspaceRevision;
   try {
     await refreshExams();
     await refreshDeliveries();
     const recent = await api('/api/exams/recent');
-    if (activeToken !== token) return;
+    if (activeToken !== token || revision !== workspaceRevision) return;
     $('exams-status').textContent = t('recentHint');
     const nodes = recent.map(renderExam);
     if (!nodes.length) nodes.push(element('p', 'empty', t('noExams')));
     $('exams').replaceChildren(...nodes);
-  } catch (error) { $('exams-status').textContent = I18n.error(error.message); }
+  } catch (error) {
+    if (activeToken === token && revision === workspaceRevision) $('exams-status').textContent = I18n.error(error.message);
+  }
   finally { refreshing = false; }
 }
