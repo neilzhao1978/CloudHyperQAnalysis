@@ -24,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Repository
 public class JobRepository {
     public static final int MAX_ATTEMPTS = 4; // Initial attempt plus three automatic retries.
+    public static final int EXAM_PAGE_SIZE = 20;
     private static final String ORG_SCOPE = "(? OR e.org_id = ? OR (? IS NULL AND e.org_id IS NULL))";
     private static final String EXAM_OWNER = "(e.username = ? OR EXISTS "
             + "(SELECT 1 FROM analysis_job owned WHERE owned.exam_id = e.id AND owned.username = ?) OR EXISTS "
@@ -120,9 +121,19 @@ public class JobRepository {
                 + " AND " + CURRENT_EXAM + " ORDER BY e.created_at DESC LIMIT 100", this::mapExam, username, username, username, admin, orgId, orgId);
     }
     public List<Exam> recentExams(String username, String orgId, boolean admin) {
-        return db.query("SELECT e.* FROM exam e WHERE " + EXAM_OWNER + " AND " + ORG_SCOPE
-                + " AND " + CURRENT_EXAM + " ORDER BY e.exam_time DESC, e.created_at DESC, e.id DESC LIMIT 20",
-                this::mapExam, username, username, username, admin, orgId, orgId);
+        return examPage(username, orgId, admin, 0);
+    }
+    // Admins can monitor every exam, as in the delivery overview. Recording and
+    // artifact reads still use the uploader's authorization below.
+    public List<Exam> examPage(String username, String orgId, boolean admin, int page) {
+        return db.query("SELECT e.* FROM exam e WHERE (? OR " + EXAM_OWNER + ") AND " + ORG_SCOPE
+                + " AND " + CURRENT_EXAM + " ORDER BY e.exam_time DESC, e.created_at DESC, e.id DESC LIMIT ? OFFSET ?",
+                this::mapExam, admin, username, username, username, admin, orgId, orgId, EXAM_PAGE_SIZE,
+                (long) page * EXAM_PAGE_SIZE);
+    }
+    public long examCount(String username, String orgId, boolean admin) {
+        return db.queryForObject("SELECT COUNT(*) FROM exam e WHERE (? OR " + EXAM_OWNER + ") AND " + ORG_SCOPE
+                + " AND " + CURRENT_EXAM, Long.class, admin, username, username, username, admin, orgId, orgId);
     }
     public List<Job> recordingsForExams(List<String> examIds, String username, String orgId, boolean admin) {
         if (examIds.isEmpty()) return List.of();

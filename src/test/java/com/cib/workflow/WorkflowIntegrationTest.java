@@ -129,6 +129,7 @@ class WorkflowIntegrationTest {
     @Test void requiresAuthenticationAndRejectsWrongPassword() throws Exception {
         http.perform(get("/api/jobs")).andExpect(status().isUnauthorized());
         http.perform(get("/api/exams/recent")).andExpect(status().isUnauthorized());
+        http.perform(get("/api/exams/history")).andExpect(status().isUnauthorized());
         http.perform(post("/api/jobs").contentType(MediaType.MULTIPART_FORM_DATA)).andExpect(status().isUnauthorized());
         http.perform(post("/api/auth/token").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"username\":\"tester\",\"password\":\"incorrect\"}"))
@@ -430,7 +431,7 @@ class WorkflowIntegrationTest {
                 .andExpect(status().isNotFound());
     }
 
-    @Test void recentExamsLimitsToTwentyByExamTimeAndKeepsOwnerAndOrganizationScope() throws Exception {
+    @Test void examHistoryPagesByExamTimeAndKeepsOwnerAndOrganizationScope() throws Exception {
         String token = issue("tester");
         issue("other");
         db.update("INSERT INTO organization(id,name) VALUES (?,?)", OTHER_ORG_ID, "Second Organization");
@@ -459,6 +460,73 @@ class WorkflowIntegrationTest {
                 .andReturn().getResponse().getContentAsString();
         List<String> returned = JsonPath.read(result, "$[*].exam.id");
         assertThat(returned).containsExactlyElementsOf(ids.subList(5, 25).reversed());
+        String firstPage = http.perform(get("/api/exams/history").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.pageSize").value(20)).andExpect(jsonPath("$.total").value(25))
+                .andExpect(jsonPath("$.items.length()").value(20))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<List<String>>read(firstPage, "$.items[*].exam.id"))
+                .containsExactlyElementsOf(returned);
+        String secondPage = http.perform(get("/api/exams/history").param("page", "1")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.page").value(1))
+                .andExpect(jsonPath("$.total").value(25)).andExpect(jsonPath("$.items.length()").value(5))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<List<String>>read(secondPage, "$.items[*].exam.id"))
+                .containsExactlyElementsOf(ids.subList(0, 5).reversed());
+        for (String page : List.of("2", "2147483647")) {
+            http.perform(get("/api/exams/history").param("page", page).header("Authorization", "Bearer " + token))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(0))
+                    .andExpect(jsonPath("$.total").value(25));
+        }
+        http.perform(get("/api/exams/history").param("page", "-1").header("Authorization", "Bearer " + token))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test void adminExamOverviewIncludesDeliveredExamsFromAllUploadersWithoutPrivateFileAccess() throws Exception {
+        db.update("INSERT INTO organization(id,name) VALUES (?,?)", OTHER_ORG_ID, "Second Organization");
+        String firstToken = issue("first-clinic");
+        String secondToken = issue("second-clinic", OTHER_ORG_ID);
+        String admin = login();
+        List<String> examIds = new ArrayList<>();
+        for (String token : List.of(firstToken, secondToken)) {
+            String jobId = submitXml(token, recording(AnalysisType.STRESS), null);
+            var job = jobs.claimNext().orElseThrow();
+            worker.process(job);
+            examIds.add(job.examId());
+            String pdfId = submitPdf(token, RECORDING_PDF, null);
+            delivery.deliverDue();
+            http.perform(get("/api/jobs/" + jobId).header("Authorization", "Bearer " + admin))
+                    .andExpect(status().isNotFound());
+            http.perform(get("/api/jobs/" + jobId + "/input/download").header("Authorization", "Bearer " + admin))
+                    .andExpect(status().isNotFound());
+            String artifactId = jobs.artifacts(jobId).stream().filter(a -> a.kind().equals("OUTPUT")).findFirst().orElseThrow().id();
+            http.perform(get("/api/jobs/" + jobId + "/outputs/" + artifactId + "/download")
+                    .header("Authorization", "Bearer " + admin)).andExpect(status().isNotFound());
+            http.perform(post("/api/jobs/" + jobId + "/retry").header("Authorization", "Bearer " + admin))
+                    .andExpect(status().isNotFound());
+            http.perform(get("/api/pdfs/" + pdfId + "/download").header("Authorization", "Bearer " + admin))
+                    .andExpect(status().isNotFound());
+            http.perform(get("/api/exams/history").header("Authorization", "Bearer " + token))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1))
+                    .andExpect(jsonPath("$.items[0].exam.id").value(job.examId()))
+                    .andExpect(jsonPath("$.items[0].recordings[0].job.id").value(jobId))
+                    .andExpect(jsonPath("$.items[0].delivery.status").value("DELIVERED"));
+        }
+        String history = http.perform(get("/api/exams/history").header("Authorization", "Bearer " + admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(2))
+                .andExpect(jsonPath("$.items.length()").value(2))
+                .andExpect(jsonPath("$.items[0].recordings.length()").value(0))
+                .andExpect(jsonPath("$.items[1].recordings.length()").value(0))
+                .andExpect(jsonPath("$.items[0].delivery.status").value("DELIVERED"))
+                .andExpect(jsonPath("$.items[1].delivery.status").value("DELIVERED"))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<List<String>>read(history, "$.items[*].exam.id"))
+                .containsExactlyInAnyOrderElementsOf(examIds);
+        http.perform(get("/api/exams/recent").header("Authorization", "Bearer " + admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
+        http.perform(get("/api/deliveries").header("Authorization", "Bearer " + admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.recent.length()").value(2));
     }
 
     @Test void recentExamsListsIndividualRecordingsAndCompletionState() throws Exception {

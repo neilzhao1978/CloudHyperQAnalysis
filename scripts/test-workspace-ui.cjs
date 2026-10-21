@@ -47,7 +47,7 @@ async function main() {
           recordingTime: exam.examTime, status: 'FAILED', attemptCount: 4, analysisDurationMs: 96700,
           errorMessage: 'Report generation failed (exit code -532462766). Check Microsoft Print to PDF and the local report log.' },
           inputs: inputs ? [{ id: 'xml-ui', fileName: filename }, { id: 'pdf-ui', fileName: filename.replace('.xml', '.pdf') }] : [], outputs: [] },
-        recentGate: null, recentEntered: deferred(), retryGate: null, retryEntered: deferred(), retryError: null, retryCount: 0
+        extraExams: [], historyError: null, recentGate: null, recentEntered: deferred(), retryGate: null, retryEntered: deferred(), retryError: null, retryCount: 0
       };
       await context.route('**/api/**', async route => {
         const request = route.request();
@@ -59,8 +59,11 @@ async function main() {
         if (url === '/api/tokens') return reply([]);
         if (url === '/api/exams') return reply([exam]);
         if (url === '/api/deliveries') return reply({ enabled: false, waiting: 0, retrying: 0, recent: [] });
-        if (url === '/api/exams/recent') {
-          const snapshot = [{ exam, recordings: [structuredClone(state.view)] }];
+        if (url === '/api/exams/history') {
+          if (state.historyError) return reply({ message: state.historyError }, 503);
+          const pageNumber = Number(new URL(request.url()).searchParams.get('page') || 0);
+          const all = [{ exam, recordings: [structuredClone(state.view)] }, ...state.extraExams];
+          const snapshot = { items: all.slice(pageNumber * 20, (pageNumber + 1) * 20), page: pageNumber, pageSize: 20, total: all.length };
           state.recentEntered.resolve();
           if (state.recentGate) await state.recentGate.promise;
           return reply(snapshot);
@@ -140,6 +143,57 @@ async function main() {
 
     const legacy = await fixture('en-US', 1240, false);
     assert.equal(await legacy.page.locator('.job-file').textContent(), 'File: clinic-upload.zip');
+    const addExamHistory = state => {
+      state.extraExams = Array.from({ length: 25 }, (_, index) => ({
+        exam: { id: `exam-history-${index}`, patientName: `Demo Patient ${index + 2}`, sex: 'F', ageYears: 52,
+          orgId: 'org-ui', examTime: '2026-10-16T15:36:26', type: 'Rest', completedAt: '2026-10-20T22:10:00Z' },
+        recordings: [],
+        delivery: { status: 'DELIVERED', deliveredAt: '2026-10-20T22:10:14Z', attemptCount: 1 }
+      }));
+    };
+    addExamHistory(legacy.state);
+    await legacy.page.evaluate(() => refreshWorkspace());
+    assert.equal(await legacy.page.locator('#exams .exam').count(), 20);
+    assert.equal(await legacy.page.locator('#exams-page').textContent(), 'Page 1 of 2 · 26 exams');
+    assert.equal(await legacy.page.locator('#exams-previous').isDisabled(), true);
+    legacy.state.historyError = 'Synthetic request failure';
+    await legacy.page.locator('#exams-next').click();
+    await legacy.page.waitForFunction(() => !refreshing);
+    assert.equal(await legacy.page.locator('#exams-page').textContent(), 'Page 1 of 2 · 26 exams');
+    assert.equal(await legacy.page.locator('#exams .exam').count(), 20);
+    assert.equal(await legacy.page.locator('#exams-status').textContent(), 'Synthetic request failure');
+    assert.equal(await legacy.page.locator('#exams-next').isEnabled(), true);
+    legacy.state.historyError = null;
+    await legacy.page.locator('#exams-next').click();
+    await legacy.page.waitForFunction(() => !refreshing);
+    assert.equal(await legacy.page.locator('#exams .exam').count(), 6);
+    assert.equal(await legacy.page.locator('#exams-page').textContent(), 'Page 2 of 2 · 26 exams');
+    assert.equal(await legacy.page.locator('#exams-next').isDisabled(), true);
+    assert.match(await legacy.page.locator('#exams .exam').last().textContent(), /Demo Patient 26.*Delivered/s);
+    assert.equal(await legacy.page.locator('#exams .recording').count(), 0);
+    await legacy.page.evaluate(() => refreshWorkspace());
+    assert.equal(await legacy.page.locator('#exams-page').textContent(), 'Page 2 of 2 · 26 exams');
+    await legacy.page.locator('#recent-exams').screenshot({ path: path.join(root, 'target/ui-verification/workspace-exam-pages.png') });
+    await legacy.page.locator('#exams-previous').click();
+    await legacy.page.waitForFunction(() => !refreshing);
+    assert.equal(await legacy.page.locator('#exams .exam').count(), 20);
+    assert.equal(await legacy.page.locator('#exams-previous').isDisabled(), true);
+    console.log('PASS: all 26 exams reachable in 20-item pages, delivered exam from another uploader visible without file actions, polling keeps selected page.');
+
+    addExamHistory(chinese.state);
+    await chinese.page.evaluate(() => refreshWorkspace());
+    await chinese.page.getByRole('button', { name: '下一页', exact: true }).click();
+    await chinese.page.waitForFunction(() => !refreshing);
+    assert.equal(await chinese.page.locator('#exams-page').textContent(), '第 2 / 2 页 · 共 26 次检查');
+    assert.equal(await chinese.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+    await chinese.page.locator('#recent-exams').screenshot({ path: path.join(root, 'target/ui-verification/workspace-exam-pages-zh-mobile.png') });
+    // A smaller result set must return from an obsolete page to the last valid page.
+    chinese.state.extraExams = [];
+    await chinese.page.evaluate(() => refreshWorkspace());
+    await chinese.page.waitForFunction(() => !refreshing);
+    assert.equal(await chinese.page.locator('#exams-page').textContent(), '第 1 / 1 页 · 共 1 次检查');
+    assert.equal(await chinese.page.locator('#exams .exam').count(), 1);
+    console.log('PASS: Chinese/mobile pagination and return to a valid page after the list shrinks.');
     assert.deepEqual(errors, []);
     console.log('PASS: legacy filename fallback and no browser JavaScript errors.');
   } finally {

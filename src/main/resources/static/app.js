@@ -6,6 +6,9 @@ let token = '';
 let refreshTimer;
 let refreshing = false;
 let workspaceRevision = 0;
+let examPage = 0;
+let displayedExamPage = 0;
+let examPageCount = 1;
 let exams = [];
 let organizations = [];
 let deliveryOverview = null;
@@ -27,6 +30,11 @@ async function api(path, options = {}) {
 function reset(message = '') {
   clearInterval(refreshTimer);
   workspaceRevision++;
+  examPage = 0;
+  displayedExamPage = 0;
+  examPageCount = 1;
+  $('exams-page').textContent = '';
+  updateExamPagination();
   retryingJobs.clear();
   retryMessages.clear();
   token = '';
@@ -305,6 +313,20 @@ $('upload-form').addEventListener('submit', async event => {
   finally { $('upload-button').disabled = false; }
 });
 $('refresh').addEventListener('click', refreshWorkspace);
+$('exams-previous').addEventListener('click', () => changeExamPage(-1));
+$('exams-next').addEventListener('click', () => changeExamPage(1));
+
+function updateExamPagination() {
+  $('exams-previous').disabled = refreshing || examPage === 0;
+  $('exams-next').disabled = refreshing || examPage >= examPageCount - 1;
+}
+
+function changeExamPage(direction) {
+  if (refreshing || examPage + direction < 0 || examPage + direction >= examPageCount) return;
+  examPage += direction;
+  $('exams-status').textContent = t('loadingExams');
+  void refreshWorkspace();
+}
 $('refresh-deliveries').addEventListener('click', refreshDeliveries);
 
 function updateUploadType() {
@@ -539,19 +561,36 @@ async function refreshDeliveries() {
 async function refreshWorkspace() {
   if (!token || refreshing) return;
   refreshing = true;
+  updateExamPagination();
   const activeToken = token;
   const revision = workspaceRevision;
+  let reloadPage = false;
   try {
     await refreshExams();
     await refreshDeliveries();
-    const recent = await api('/api/exams/recent');
+    const recent = await api(`/api/exams/history?page=${examPage}`);
     if (activeToken !== token || revision !== workspaceRevision) return;
+    examPageCount = Math.max(1, Math.ceil(recent.total / recent.pageSize));
+    if (examPage >= examPageCount) {
+      examPage = examPageCount - 1;
+      reloadPage = true;
+      return;
+    }
+    displayedExamPage = examPage;
+    $('exams-page').textContent = t('examPage', { page: examPage + 1, pages: examPageCount, total: recent.total });
     $('exams-status').textContent = t('recentHint');
-    const nodes = recent.map(renderExam);
+    const nodes = recent.items.map(renderExam);
     if (!nodes.length) nodes.push(element('p', 'empty', t('noExams')));
     $('exams').replaceChildren(...nodes);
   } catch (error) {
-    if (activeToken === token && revision === workspaceRevision) $('exams-status').textContent = I18n.error(error.message);
+    if (activeToken === token && revision === workspaceRevision) {
+      examPage = displayedExamPage;
+      $('exams-status').textContent = I18n.error(error.message);
+    }
   }
-  finally { refreshing = false; }
+  finally {
+    refreshing = false;
+    updateExamPagination();
+    if (reloadPage) void refreshWorkspace();
+  }
 }

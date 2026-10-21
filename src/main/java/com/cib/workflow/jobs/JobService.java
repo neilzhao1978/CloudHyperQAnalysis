@@ -121,7 +121,18 @@ public class JobService {
 
     @Transactional(readOnly = true)
     public List<ExamView> recentExams(Identity user) {
-        var recent = jobs.recentExams(user.username(), user.orgId(), user.admin());
+        return examViews(jobs.recentExams(user.username(), user.orgId(), user.admin()), user);
+    }
+
+    @Transactional(readOnly = true)
+    public ExamPage examHistory(Identity user, int page) {
+        if (page < 0) throw new ApiException(HttpStatus.BAD_REQUEST, "Exam page must be zero or greater.");
+        var items = examViews(jobs.examPage(user.username(), user.orgId(), user.admin(), page), user);
+        return new ExamPage(items, page, JobRepository.EXAM_PAGE_SIZE,
+                jobs.examCount(user.username(), user.orgId(), user.admin()));
+    }
+
+    private List<ExamView> examViews(List<JobRepository.Exam> recent, Identity user) {
         var recordings = jobs.recordingsForExams(recent.stream().map(JobRepository.Exam::id).toList(),
                 user.username(), user.orgId(), user.admin());
         var artifacts = jobs.artifactsForJobs(recordings.stream().map(JobRepository.Job::id).toList());
@@ -176,4 +187,5 @@ public class JobService {
                           List<JobRepository.Artifact> outputs) { }
     public record ExamView(JobRepository.Exam exam, List<JobView> recordings,
                            ExamDeliveryRepository.DeliveryState delivery) { }
+    public record ExamPage(List<ExamView> items, int page, int pageSize, long total) { }
 }
