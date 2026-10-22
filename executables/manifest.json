@@ -1,1234 +1,1283 @@
 [
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\AlgorithmInterface.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\AlgorithmInterface.dll",
     "file": "executables/stress/bin/AlgorithmInterface.dll",
     "bytes": 79872,
     "sha256": "A6B18833AE109E485380E4AE78F32D6D05A187E00B4C598584094FD18D84F84C"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\BouncyCastle.Crypto.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\BouncyCastle.Crypto.dll",
     "file": "executables/stress/bin/BouncyCastle.Crypto.dll",
     "bytes": 2918960,
     "sha256": "0BD5FDC4F438FFA4EAD4CC8B3A0D32C02A43F0855A75724B242CF35476503ACE"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\BouncyCastle.Cryptography.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\BouncyCastle.Cryptography.dll",
     "file": "executables/stress/bin/BouncyCastle.Cryptography.dll",
     "bytes": 6867224,
     "sha256": "AEC227154FC549739FF5A07920723641F773CE65D05DCA70B215183C93E9641D"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\BSP_Engine_Algorithm.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\BSP_Engine_Algorithm.dll",
     "file": "executables/stress/bin/BSP_Engine_Algorithm.dll",
     "bytes": 347648,
     "sha256": "42E42C8F1AE63B12C6C8E8B14A58BA0D8AFF5CC8578557DB0926AC2996ACB935"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\BSPAccess.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\BSPAccess.dll",
     "file": "executables/stress/bin/BSPAccess.dll",
     "bytes": 67584,
     "sha256": "1CEFE1C39FC0817451E32C6A6850BD3E11B3D807A22C1DFAE377ED8CD036FBDC"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\BSPResources.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\BSPResources.dll",
     "file": "executables/stress/bin/BSPResources.dll",
-    "bytes": 32256,
-    "sha256": "1D69B9C960DD5F8B79212C38E64618F9C57B449EFC55FAF2D0690D1FE7ADEC3A"
+    "bytes": 31744,
+    "sha256": "0CD6F15DDC0C9519AAE9612A7466C05D9B17061EF404266D433F86BDA5D73CCA"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\BSPResources.pdb",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\BSPResources.pdb",
     "file": "executables/stress/bin/BSPResources.pdb",
-    "bytes": 8664,
-    "sha256": "3567BB7FDE3B258E7127D1AE947F3B68659C6DCC1BC8C03EC0A77E0DB9DB56B1"
+    "bytes": 8040,
+    "sha256": "9EDFE65F4689F2F4CD9FED837632C4ADBC10E150B15D0DF6D032713367A26033"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\ChartFX.Designer.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\ChartFX.Designer.dll",
     "file": "executables/stress/bin/ChartFX.Designer.dll",
     "bytes": 184320,
     "sha256": "B7D7005E7727EA8F5DD3C7E4959D9C5BAC9DBA86BB49285D3B7EFC2FC002FEC9"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\ChartFX.WinForms.Adornments.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\ChartFX.WinForms.Adornments.dll",
     "file": "executables/stress/bin/ChartFX.WinForms.Adornments.dll",
     "bytes": 172032,
     "sha256": "0B8C499D3F82D56C7AA8A2665C77A89FDC9822779E0312254CC1A80905E15F9A"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\ChartFX.WinForms.Annotation.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\ChartFX.WinForms.Annotation.dll",
     "file": "executables/stress/bin/ChartFX.WinForms.Annotation.dll",
     "bytes": 151552,
     "sha256": "F6E5A8A83049DA352596341B7AAA82049538AE0EC16FC8B741B0E57B154A6C92"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\ChartFX.WinForms.Base.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\ChartFX.WinForms.Base.dll",
     "file": "executables/stress/bin/ChartFX.WinForms.Base.dll",
     "bytes": 40960,
     "sha256": "DF12C8531D0B2A2D3D05DF54E1CC134BDA1B876CBBDBAB9006EE7796E494BF37"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\ChartFX.WinForms.Data.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\ChartFX.WinForms.Data.dll",
     "file": "executables/stress/bin/ChartFX.WinForms.Data.dll",
     "bytes": 45056,
     "sha256": "73563CFD230F013FD171DD9F4D82EE486F55845A71D446B64CCAB02BC06C2CD3"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\ChartFX.WinForms.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\ChartFX.WinForms.dll",
     "file": "executables/stress/bin/ChartFX.WinForms.dll",
     "bytes": 1277952,
     "sha256": "F12FC87DAE267BDB553EE9EBCF46A63E1966E7DE71EB907951A11949127B7A3F"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\ChartFX.WinForms.Wrapper.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\ChartFX.WinForms.Wrapper.dll",
     "file": "executables/stress/bin/ChartFX.WinForms.Wrapper.dll",
     "bytes": 139264,
     "sha256": "0A87E1058C9A480D2BD10C21266A13DEFBAD0C96B7FD731F753E08D292588C0D"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\ChartFX.WinForms.Wrapper.Exporter.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\ChartFX.WinForms.Wrapper.Exporter.dll",
     "file": "executables/stress/bin/ChartFX.WinForms.Wrapper.Exporter.dll",
     "bytes": 49152,
     "sha256": "5545206404352F1DD43E829DE49493FF3BF4F279DFE4606B81849D17761348A1"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\ChartFX.Wizard.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\ChartFX.Wizard.dll",
     "file": "executables/stress/bin/ChartFX.Wizard.dll",
     "bytes": 1073152,
     "sha256": "09EC36F01796D029C2749C7D92051FA601290095E68A9F439A8F608FC76E605E"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\CommonUtils.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\CommonUtils.dll",
     "file": "executables/stress/bin/CommonUtils.dll",
-    "bytes": 51200,
-    "sha256": "D6D0ECE94DD09625A457BBD8A9E93A3D418165B96EBE062A35A890761865D546"
+    "bytes": 48128,
+    "sha256": "C7189470D4BC59353889D3254B367C5B50A5CC7A7461C0451C2E32794AF195D6"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\CommonUtils.pdb",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\CommonUtils.pdb",
     "file": "executables/stress/bin/CommonUtils.pdb",
-    "bytes": 23008,
-    "sha256": "5F85F2865737A7B8BF433A4A5E73028C5896A8C5E554A95316CFB636BD919FD8"
+    "bytes": 17412,
+    "sha256": "BC7DDDD59454ED96305E43E36EF7CA5A9365D4DBD51E27D05411BF0E38039413"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\DAQInterface.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\DAQInterface.dll",
     "file": "executables/stress/bin/DAQInterface.dll",
-    "bytes": 97280,
-    "sha256": "D5A31386C5751B70777392388F9D9CC129E3D7DBE1F163DDC6E5AD3ED7B29C9F"
+    "bytes": 87552,
+    "sha256": "0971DFBE7775180E3B482A854BEFF3B690FE09C25ACFA926147D868E3634C1A4"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\DAQInterface.pdb",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\DAQInterface.pdb",
     "file": "executables/stress/bin/DAQInterface.pdb",
-    "bytes": 63440,
-    "sha256": "C7256E80AED5EE0C37453E1E7D99B7FC82C802CD14233E6F1A8DE087D74039D2"
+    "bytes": 50844,
+    "sha256": "ECD4581DD1AFDA7830EC95EF5D23782EE27F0BC0F7279036661DAF4D974FA509"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\ECGConversion.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\ECGConversion.dll",
     "file": "executables/stress/bin/ECGConversion.dll",
     "bytes": 198656,
     "sha256": "8525F83BF078634CDE8E90ABAF03A6CE28E856B5C26E8A04E9B54F66252F14A3"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\Enums.NET.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\Enums.NET.dll",
     "file": "executables/stress/bin/Enums.NET.dll",
     "bytes": 144896,
     "sha256": "ECD86E3F0E912EE729C9D02BFCF6252B32585B6DD7594EAE67FBFF00D9B936FF"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\GemBox.Spreadsheet.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\GemBox.Spreadsheet.dll",
     "file": "executables/stress/bin/GemBox.Spreadsheet.dll",
     "bytes": 12038656,
     "sha256": "2BA81D620CB5971C643BBA83CD4C87FFE55D5E741ECA763ED7C6F56AE066E638"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\GUIUtils.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\GUIUtils.dll",
     "file": "executables/stress/bin/GUIUtils.dll",
-    "bytes": 716800,
-    "sha256": "835434F928A1C45592FF2347BEA2F8F23214FEEAD84D2611A2E896406C9B86CA"
+    "bytes": 700928,
+    "sha256": "B60C478AAE110570A94501188CBC5C766A34D0C8009243841D1F504D730E44C7"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\GUIUtils.pdb",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\GUIUtils.pdb",
     "file": "executables/stress/bin/GUIUtils.pdb",
-    "bytes": 98868,
-    "sha256": "B6106F2A79F75018C3CD648A5E45F48714B623BDDD07E97D2D04B878518DC5B3"
+    "bytes": 77140,
+    "sha256": "8D1B77B91DC1C3751B07597E32C247B09DE00F11D641C2EBE0569E61E511E5F2"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\HarfBuzzSharp.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\HarfBuzzSharp.dll",
     "file": "executables/stress/bin/HarfBuzzSharp.dll",
     "bytes": 216992,
     "sha256": "913A0AA2782D346B1D0001525FA7AA8DE92FB6EDD71D24A1D1650951A597893B"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\hasp_windows_84934.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\hasp_windows_84934.dll",
     "file": "executables/stress/bin/hasp_windows_84934.dll",
     "bytes": 520192,
     "sha256": "6728E5D423CC07A1DFD394EF990102E0460A0CF22AAAEE6CA78FD5B2DDE358B4"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\HyperQAnalysis.exe",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\HyperQAnalysis.exe",
     "file": "executables/stress/bin/HyperQAnalysis.exe",
-    "bytes": 4001792,
-    "sha256": "E98DC6EB977049E1A5789FFA9B30A264B5AEBF02F361701B3BCB5756C8702ED0"
+    "bytes": 3980800,
+    "sha256": "81B1FC079B456E6C9B8208AC004C573466B3B6BD5D987289AABC00E74C86E005"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\HyperQAnalysis.exe.config",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\HyperQAnalysis.exe.config",
     "file": "executables/stress/bin/HyperQAnalysis.exe.config",
     "bytes": 3304,
     "sha256": "109C8038680E1D3C722E19CB01F68BC5610D87C271B7CD3E0FF076267DFCC5CE"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\HyperQAnalysis.pdb",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\HyperQAnalysis.pdb",
     "file": "executables/stress/bin/HyperQAnalysis.pdb",
-    "bytes": 147272,
-    "sha256": "5E52F534A785FF0F398E1E4C95F412DA0D87EF154FC98679DD714603BDC9E4C9"
+    "bytes": 117452,
+    "sha256": "E19CAF80B59D9626C9B8766BA21F6248400D6A97725009FC465B3CA3D0C82723"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\HyperQAnalysisCli.exe",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\HyperQAnalysisCli.exe",
     "file": "executables/stress/bin/HyperQAnalysisCli.exe",
-    "bytes": 107008,
-    "sha256": "73AF3FF875451D56770C163CFC6D0DB9EF351A57E5699E2F8295138697BE3394"
+    "bytes": 97792,
+    "sha256": "5FC1A4726F389DC791EF7FA83450BDA40D6707A6F645AB6B8189D26F309C1161"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\HyperQAnalysisCli.exe.config",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\HyperQAnalysisCli.exe.config",
     "file": "executables/stress/bin/HyperQAnalysisCli.exe.config",
     "bytes": 1381,
     "sha256": "F79068FA942DA61B102B59E02E7CC2791905F17C5AD53FFE49C95AC6EE677ADA"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\HyperQAnalysisCli.pdb",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\HyperQAnalysisCli.pdb",
     "file": "executables/stress/bin/HyperQAnalysisCli.pdb",
-    "bytes": 64836,
-    "sha256": "D236B1329475B13CFCF4BC4A2E64A0F835583296FB79B84F6160F25A968F0B76"
+    "bytes": 48360,
+    "sha256": "A0AD486F4B78A0EFCC952E25CCC0F4D770FC4C20674F6985840770CA854470A8"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\HyperQReportCli.exe",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\HyperQReportCli.exe",
     "file": "executables/stress/bin/HyperQReportCli.exe",
-    "bytes": 15360,
-    "sha256": "735D347EDA363D9BB1A8B9D459D9A774F6BE8E9063DA6D4E31A94F321C2803E9"
+    "bytes": 14848,
+    "sha256": "7772411E112E011F6160100F1742D7C31EB04FA8E94C18BF277C53B5E1A0C6D8"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\HyperQReportCli.exe.config",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\HyperQReportCli.exe.config",
     "file": "executables/stress/bin/HyperQReportCli.exe.config",
-    "bytes": 1087,
-    "sha256": "D6CFB80BBD78AE46741F726772F35D6C12A871BB2F0F7F9025A754D6D1FAFDE2"
+    "bytes": 1138,
+    "sha256": "55D679E090A26359FC14FD08E15CEFF020874EC18C2DB1C328C5AF6C3AB32B98"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\HyperQReportCli.pdb",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\HyperQReportCli.pdb",
     "file": "executables/stress/bin/HyperQReportCli.pdb",
-    "bytes": 12132,
-    "sha256": "A341484AEC3FC7BD3E7FAAD6E0ACD83494B094DD7A3797B040311C056A2F3556"
+    "bytes": 10852,
+    "sha256": "165B0B906DFE9C0777153728B630D31F856F0B50213D2C6A0D915FA1EE4F4F89"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\ICSharpCode.SharpZipLib.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\ICSharpCode.SharpZipLib.dll",
     "file": "executables/stress/bin/ICSharpCode.SharpZipLib.dll",
     "bytes": 200704,
     "sha256": "9D6E68AC49EDB48F7BAB4040AB29872B22C83733992EF42B73A119E9FC97CBF9"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\License.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\License.dll",
     "file": "executables/stress/bin/License.dll",
-    "bytes": 30208,
-    "sha256": "5980BCFA1C93AE6EC507DB86C00648716C77E64898470090F6F8436FFB14DC38"
+    "bytes": 28160,
+    "sha256": "5836700C1213ECAEC59F7910E3B9ACB4596DAE77BBF2A323BC63528832BD23B1"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\License.pdb",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\License.pdb",
     "file": "executables/stress/bin/License.pdb",
-    "bytes": 15692,
-    "sha256": "2C665D21A636AD78038B17955142D414DBB133904BA8E9A1A1804D3A7790DC5B"
+    "bytes": 11936,
+    "sha256": "23FC65E08F061C0461B09A2B9FC2C4BE4010BD7BEF3D687D87738B91204E5473"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\log4net.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\log4net.dll",
     "file": "executables/stress/bin/log4net.dll",
     "bytes": 225280,
     "sha256": "03E04AB9CCE911F84FE6AF1F639B683AA1394C3701AD8A6D506F0607C00A8F59"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\Microsoft.Bcl.Numerics.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\Microsoft.Bcl.Numerics.dll",
     "file": "executables/stress/bin/Microsoft.Bcl.Numerics.dll",
     "bytes": 21280,
     "sha256": "5EDBC36E5D507B9CE5C8A0BFA23F646A00C7CCFFE095D87B543554386FD44452"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\MortaraAccess.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\MortaraAccess.dll",
     "file": "executables/stress/bin/MortaraAccess.dll",
     "bytes": 47616,
     "sha256": "D259B7B81433966F50F341AC72562EBCF01C37B064551C8246E3547B45741D42"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\MySql.Data.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\MySql.Data.dll",
     "file": "executables/stress/bin/MySql.Data.dll",
     "bytes": 442880,
     "sha256": "0AC4081FAF9A2E2F9F4F18C99D7644ABFB73A3DF30131245BFE9B4E4BE49B82F"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\Newtonsoft.Json.Bson.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\Newtonsoft.Json.Bson.dll",
     "file": "executables/stress/bin/Newtonsoft.Json.Bson.dll",
     "bytes": 97720,
     "sha256": "34A686521CA86DC4ACE3C96FBEBBC59ACE9EDAC6FE7EF0C89B7C58DF36AEAD26"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\Newtonsoft.Json.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\Newtonsoft.Json.dll",
     "file": "executables/stress/bin/Newtonsoft.Json.dll",
     "bytes": 489472,
     "sha256": "0516D4109263C126C779E4E8F5879349663FA0A5B23D6D44167403E14066E6F9"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\Npgsql.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\Npgsql.dll",
     "file": "executables/stress/bin/Npgsql.dll",
     "bytes": 670720,
     "sha256": "566137AB65FAD1F5463D42D100F7807CFA86C1B2A830725D96591E51DD144E20"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\PdfSharp.Charting.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\PdfSharp.Charting.dll",
     "file": "executables/stress/bin/PdfSharp.Charting.dll",
     "bytes": 94208,
     "sha256": "D1E8A01B4CA760CC0E0D23E673FF082C40E8DD08A296A4BC391EDC54A441C2FB"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\PdfSharp.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\PdfSharp.dll",
     "file": "executables/stress/bin/PdfSharp.dll",
     "bytes": 581632,
     "sha256": "C318A0666E5A03052BBB32A47FF701F55058B63621ED4727549106F91D17677F"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\Persistence.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\Persistence.dll",
     "file": "executables/stress/bin/Persistence.dll",
-    "bytes": 130048,
-    "sha256": "6931B3666E2C9971CE7837A37E4C4697A88FC930B2A2CFF5077AFC67A4081FAD"
+    "bytes": 118272,
+    "sha256": "1A2D20D1EB28C71E42CF1BDEC42BAA2982D5B271BCB2AC73D9A95C4FD1631114"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\Persistence.dll.config",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\Persistence.dll.config",
     "file": "executables/stress/bin/Persistence.dll.config",
     "bytes": 535,
     "sha256": "33366A4F061EC95E4702873D02838E9670C7BB7CA9018215630F0A84C4C4ACAA"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\Persistence.pdb",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\Persistence.pdb",
     "file": "executables/stress/bin/Persistence.pdb",
-    "bytes": 85820,
-    "sha256": "F30B69A51D051045A5173A6002BD702D227EBEE923A0EF52772D2238EB87C1F7"
+    "bytes": 68116,
+    "sha256": "88312DF758B2CA3BDD124638093F25FDF956D29D0B0E731D9B4941161ECFC978"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\PrintPlugin.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\PrintPlugin.dll",
     "file": "executables/stress/bin/PrintPlugin.dll",
-    "bytes": 114176,
-    "sha256": "5F313C9F1B35AA249540D387D8C4EC3A1F7F8151C61C0ADB293707C302D6F2B2"
+    "bytes": 105472,
+    "sha256": "FF0DF1C6D95CDE8891FD756D411952F0618FB8DC314F0D6CAA3C4C589746370E"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\PrintPlugin.dll.config",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\PrintPlugin.dll.config",
     "file": "executables/stress/bin/PrintPlugin.dll.config",
     "bytes": 1447,
     "sha256": "C0B0BA22593F789531E9E291931C3E7099C78105D68CA38613534CA9A05647C3"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\PrintPlugin.pdb",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\PrintPlugin.pdb",
     "file": "executables/stress/bin/PrintPlugin.pdb",
-    "bytes": 278016,
-    "sha256": "C07E5C55F559B60B9D8FEE1FF1C7F420CB09DFD73ED3548EF5E2FA8772DDD446"
+    "bytes": 261632,
+    "sha256": "92F31413396E50730A70DD09C5CA58D4FB27BE02CC59A8782BDCB7DFFF6B4777"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\SkiaSharp.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\SkiaSharp.dll",
     "file": "executables/stress/bin/SkiaSharp.dll",
     "bytes": 801688,
     "sha256": "1589CC112F8EADF4D8F41339A1FFD7FAF600DBACE22B438604AF6F76D9F224D9"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\System.Buffers.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\System.Buffers.dll",
     "file": "executables/stress/bin/System.Buffers.dll",
     "bytes": 23856,
     "sha256": "3AF1E07305BED0ABE0CF32D9854E0A7F5F470216ADEE1B87D02350BE09D31B35"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\System.Drawing.Common.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\System.Drawing.Common.dll",
     "file": "executables/stress/bin/System.Drawing.Common.dll",
     "bytes": 44424,
     "sha256": "0B1E23603F49613B623A82A2B04260642AB8B118D138726DDA6556BEAD77B966"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\System.Memory.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\System.Memory.dll",
     "file": "executables/stress/bin/System.Memory.dll",
     "bytes": 148760,
     "sha256": "41B5E1A4C59ABDB1CE1467F58C3D9FD06D39DFF4FC61D500A2410FECE8037F4B"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\System.Numerics.Vectors.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\System.Numerics.Vectors.dll",
     "file": "executables/stress/bin/System.Numerics.Vectors.dll",
     "bytes": 115856,
     "sha256": "1D3EF8698281E7CF7371D1554AFEF5872B39F96C26DA772210A33DA041BA1183"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\System.Runtime.CompilerServices.Unsafe.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\System.Runtime.CompilerServices.Unsafe.dll",
     "file": "executables/stress/bin/System.Runtime.CompilerServices.Unsafe.dll",
     "bytes": 19224,
     "sha256": "2D6F419D641682D8EFC4A40E850D2E85DE519D6823B93DAF2AEEE63206D4E32D"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\System.Threading.Tasks.Extensions.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\System.Threading.Tasks.Extensions.dll",
     "file": "executables/stress/bin/System.Threading.Tasks.Extensions.dll",
     "bytes": 25864,
     "sha256": "2804E53913A5F6B8663F27A902EE8E939559C0991CE02399FF10595392F2340A"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\System.ValueTuple.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\System.ValueTuple.dll",
     "file": "executables/stress/bin/System.ValueTuple.dll",
     "bytes": 25232,
     "sha256": "E905D102585B22C6DF04F219AF5CBDBFA7BC165979E9788B62DF6DCC165E10F4"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\Resources\\Resource.cn-ZH.resx",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\Resources\\Resource.cn-ZH.resx",
     "file": "executables/stress/bin/Resources/Resource.cn-ZH.resx",
     "bytes": 12981,
     "sha256": "F2EC7C3C3068F8B731E668BF11DCB40A2B45068B5EA34C4DE841A956BBCA93BA"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\Resources\\Resource.Designer.cs",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\Resources\\Resource.Designer.cs",
     "file": "executables/stress/bin/Resources/Resource.Designer.cs",
     "bytes": 5229,
     "sha256": "CA59F6AC3DA6E764AB54F0CFFC50F53077113F536CD25A55F0BFBEDBB41474A0"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\Resources\\Resource.resx",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\Resources\\Resource.resx",
     "file": "executables/stress/bin/Resources/Resource.resx",
     "bytes": 7461,
     "sha256": "876A7E9F1F2BF0566C5D9C44DC3E8C42DA2A2FDC36EC5E2CF08290FFD0693932"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\Resources\\Resources.cn.lang",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\Resources\\Resources.cn.lang",
     "file": "executables/stress/bin/Resources/Resources.cn.lang",
     "bytes": 12006,
     "sha256": "E59D16BAEE6C699395407C27F7F0DFD372D0AEF2DF78275257ED6CFEE35BEF33"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\Resources\\Resources.en.lang",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\Resources\\Resources.en.lang",
     "file": "executables/stress/bin/Resources/Resources.en.lang",
     "bytes": 12690,
     "sha256": "17C1C530703E5BADFB7413C60A74103D1C5D5188CDE16DBC91BEE4437B7B588D"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\Templates\\print_template_back.xlsx",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\Templates\\print_template_back.xlsx",
     "file": "executables/stress/bin/Templates/print_template_back.xlsx",
     "bytes": 22846,
     "sha256": "3C9D9E9E5CFFEEFBE4325B29DD09210E56957BCDDD7C8A4AA49FD26F197C3BBE"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\Templates\\Sdiagnosis.xlsx",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\Templates\\Sdiagnosis.xlsx",
     "file": "executables/stress/bin/Templates/Sdiagnosis.xlsx",
     "bytes": 10290,
     "sha256": "4D00E5E9CB2DBEF72E4C3CB8418DEC63CDD7D967DDF24E28DCC3F906E9C2E3CF"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\Templates\\Sprint_template_old.xlsx",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\Templates\\Sprint_template_old.xlsx",
     "file": "executables/stress/bin/Templates/Sprint_template_old.xlsx",
     "bytes": 22442,
     "sha256": "E67344D7DE8DDCFCB8ACAC802B92961B442DABE20EFC46BAB0DD4F7C0DC683F5"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\Templates\\Sprint_template.xlsx",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\Templates\\Sprint_template.xlsx",
     "file": "executables/stress/bin/Templates/Sprint_template.xlsx",
-    "bytes": 21979,
-    "sha256": "8FA952A9D3484B77EEC32E4D92A4F65641A31D995CDD35F54BF21B2AE7239E60"
+    "bytes": 138574,
+    "sha256": "67A5C17BB04BFFD8DDDD76FA07111873CF2DAEBDDD647A7983D89D6D53BD8F8F"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\net48\\x86\\libSkiaSharp.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\x86\\libSkiaSharp.dll",
     "file": "executables/stress/bin/x86/libSkiaSharp.dll",
     "bytes": 7980600,
     "sha256": "57500C7BB65F8DB8D2EE40CC8F9736D950789912F7B1EC33944DAD6C472C0D99"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\Config\\bsp.properties",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\Config\\bsp.properties",
     "file": "executables/stress/config/bsp.properties",
-    "bytes": 358,
-    "sha256": "0336D8C20E7A7E2DEF2F2CD39B42F358132807BD00B04BDA28502EA0091F30F4"
+    "bytes": 329,
+    "sha256": "410FF7FBE49BE272D45E85584CF1ED2697E0C377EF90EDAAC30071F7D7379BEE"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-engine-source-fix\\bin\\x86\\Debug\\Config\\HyperQAnalysis.exe.config",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\Config\\HyperQAnalysis.exe.config",
     "file": "executables/stress/config/HyperQAnalysis.exe.config",
     "bytes": 2545,
     "sha256": "F93D9A31E4846F98A03C8B4DFDE9626F49EF0D033DB74B4505CC62121E15DF2A"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\alglib.net.dll",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\alglib.net.dll",
     "file": "executables/rest/bin/alglib.net.dll",
     "bytes": 2242048,
     "sha256": "7AC3FD3218130C60C34BBF7529B00144BEEC498FDB4F1E460F4D545E1747D953"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\AlgorithmInterface.dll",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\AlgorithmInterface.dll",
     "file": "executables/rest/bin/AlgorithmInterface.dll",
     "bytes": 80384,
     "sha256": "3B9AD538E3A0E54F81760CBC6B23F47687EF047B0849B57F073E7EB934A5A1DD"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\BouncyCastle.Crypto.dll",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\BouncyCastle.Crypto.dll",
     "file": "executables/rest/bin/BouncyCastle.Crypto.dll",
     "bytes": 2918960,
     "sha256": "0BD5FDC4F438FFA4EAD4CC8B3A0D32C02A43F0855A75724B242CF35476503ACE"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\BouncyCastle.Crypto.xml",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\BouncyCastle.Crypto.xml",
     "file": "executables/rest/bin/BouncyCastle.Crypto.xml",
     "bytes": 1510902,
     "sha256": "EB3DE29A633A9FC4314AE55FE1904E0C9D54A374A62F76F44F4606EAB64E7ECD"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\BouncyCastle.Cryptography.dll",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\BouncyCastle.Cryptography.dll",
     "file": "executables/rest/bin/BouncyCastle.Cryptography.dll",
     "bytes": 6867224,
     "sha256": "AEC227154FC549739FF5A07920723641F773CE65D05DCA70B215183C93E9641D"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\BouncyCastle.Cryptography.xml",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\BouncyCastle.Cryptography.xml",
     "file": "executables/rest/bin/BouncyCastle.Cryptography.xml",
     "bytes": 1771175,
     "sha256": "9678CB6B305A249C54C4F709C96DA218DA602F059F99CF0ED9A7FDF91C01BE07"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\BSP_Engine_Algorithm.dll",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\BSP_Engine_Algorithm.dll",
     "file": "executables/rest/bin/BSP_Engine_Algorithm.dll",
     "bytes": 317952,
     "sha256": "388B53467A4D6E2BF971595FB872E074001644C72D0D7AC875A554A9CB9B563F"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\BSPAccess.dll",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\BSPAccess.dll",
     "file": "executables/rest/bin/BSPAccess.dll",
     "bytes": 59904,
     "sha256": "19CE784BC5991ACEB5A46700480E0F4BADA01FB5574345776FD8FA44860A6ECF"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\BSPResources.dll",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\BSPResources.dll",
     "file": "executables/rest/bin/BSPResources.dll",
     "bytes": 30720,
     "sha256": "EBDE6569109C09DDDF59374A08623E81A112E45E81008AD74730F9249FB15D40"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\ChartFX.WinForms.Adornments.dll",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\ChartFX.WinForms.Adornments.dll",
     "file": "executables/rest/bin/ChartFX.WinForms.Adornments.dll",
     "bytes": 172032,
     "sha256": "0B8C499D3F82D56C7AA8A2665C77A89FDC9822779E0312254CC1A80905E15F9A"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\ChartFX.WinForms.Annotation.dll",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\ChartFX.WinForms.Annotation.dll",
     "file": "executables/rest/bin/ChartFX.WinForms.Annotation.dll",
     "bytes": 151552,
     "sha256": "F6E5A8A83049DA352596341B7AAA82049538AE0EC16FC8B741B0E57B154A6C92"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\ChartFX.WinForms.Base.dll",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\ChartFX.WinForms.Base.dll",
     "file": "executables/rest/bin/ChartFX.WinForms.Base.dll",
     "bytes": 40960,
     "sha256": "DF12C8531D0B2A2D3D05DF54E1CC134BDA1B876CBBDBAB9006EE7796E494BF37"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\ChartFX.WinForms.dll",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\ChartFX.WinForms.dll",
     "file": "executables/rest/bin/ChartFX.WinForms.dll",
     "bytes": 1277952,
     "sha256": "F12FC87DAE267BDB553EE9EBCF46A63E1966E7DE71EB907951A11949127B7A3F"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\CommonUtils.dll",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\CommonUtils.dll",
     "file": "executables/rest/bin/CommonUtils.dll",
     "bytes": 48128,
     "sha256": "A1D57D7B0F8B2C9E60941BD32E4651FD97615271B5E8B47466BE9B6ECFCA17FA"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\DAQInterface.dll",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\DAQInterface.dll",
     "file": "executables/rest/bin/DAQInterface.dll",
-    "bytes": 55808,
-    "sha256": "F3AF17FDFEB9080760DAA25C9B283CCBDDD3E6E61FEE8FCC2BB0AC736AECB081"
+    "bytes": 50688,
+    "sha256": "07A32D8EFBE824FCE877E724974D86D8F3D8FA87A985E84F29ED113DD6B023C7"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\DAQInterface.pdb",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\DAQInterface.pdb",
     "file": "executables/rest/bin/DAQInterface.pdb",
-    "bytes": 29972,
-    "sha256": "AD7B083907CD664042069963B03B0DB2769DB277504698570266AF9204E5DC26"
+    "bytes": 22996,
+    "sha256": "65D45A5CC2B391DAC0E10814EB17697E66115F656BC346ED928FFF0C147119C5"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\Enums.NET.dll",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\Enums.NET.dll",
     "file": "executables/rest/bin/Enums.NET.dll",
     "bytes": 144896,
     "sha256": "ECD86E3F0E912EE729C9D02BFCF6252B32585B6DD7594EAE67FBFF00D9B936FF"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\Enums.NET.pdb",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\Enums.NET.pdb",
     "file": "executables/rest/bin/Enums.NET.pdb",
     "bytes": 53484,
     "sha256": "2C940BE8BCD967300C596EE8CD7E2D37CEF8F3391E9951388FE5D2CBDDF2FB53"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\Enums.NET.xml",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\Enums.NET.xml",
     "file": "executables/rest/bin/Enums.NET.xml",
     "bytes": 545108,
     "sha256": "C11B8D48A905B277F9B5BECF4881C4F08E3BB2F3ACF689B46652A4185B0FC237"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\GemBox.Spreadsheet.dll",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\GemBox.Spreadsheet.dll",
     "file": "executables/rest/bin/GemBox.Spreadsheet.dll",
     "bytes": 12038656,
     "sha256": "2BA81D620CB5971C643BBA83CD4C87FFE55D5E741ECA763ED7C6F56AE066E638"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\GemBox.Spreadsheet.xml",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\GemBox.Spreadsheet.xml",
     "file": "executables/rest/bin/GemBox.Spreadsheet.xml",
     "bytes": 2370948,
     "sha256": "7CD99EC38347EC2303E9F7BFBF0DEC623825FE52C94D1AB254F4037F646BCBAA"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\GUIUtils.dll",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\GUIUtils.dll",
     "file": "executables/rest/bin/GUIUtils.dll",
-    "bytes": 716288,
-    "sha256": "DE0A614922165CF2DBC16C92E72190E19BFB237E429F89DB1A64D8423202C217"
+    "bytes": 698880,
+    "sha256": "AF8DA4FEF0D865E0B2161D846315496ED81C2CCBBC3AEC937FB5D90FFAA1FAFC"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\GUIUtils.pdb",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\GUIUtils.pdb",
     "file": "executables/rest/bin/GUIUtils.pdb",
-    "bytes": 98824,
-    "sha256": "2CC46096E8C9047D1C1739ADE1914A3EB4C9A08BFAFC2C4F44FE131F8B3B5DE0"
+    "bytes": 75756,
+    "sha256": "343194DA17ACAF3AE2B0805FE2E544251EC670740402EE40D5A56903687E2F4F"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\HarfBuzzSharp.dll",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\HarfBuzzSharp.dll",
     "file": "executables/rest/bin/HarfBuzzSharp.dll",
     "bytes": 216136,
     "sha256": "095BA44B06A735D117E21C8B2565F314C603C97B5DA07C9CCB87DB1DEA49F15F"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\HarfBuzzSharp.pdb",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\HarfBuzzSharp.pdb",
     "file": "executables/rest/bin/HarfBuzzSharp.pdb",
     "bytes": 49460,
     "sha256": "A7DAA03781F9CD8B5D4F71AE6D0FB8369610DAF3B1FD0F896788C512B10CBB07"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\hasp_net_windows.dll",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\hasp_net_windows.dll",
     "file": "executables/rest/bin/hasp_net_windows.dll",
     "bytes": 348160,
     "sha256": "339D05EB4791903F7356C307154FE53885702F97A7E68599DA842B19ED36EF39"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\hasp_windows_84934.dll",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\hasp_windows_84934.dll",
     "file": "executables/rest/bin/hasp_windows_84934.dll",
     "bytes": 520192,
     "sha256": "6728E5D423CC07A1DFD394EF990102E0460A0CF22AAAEE6CA78FD5B2DDE358B4"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\haspds_windows.dll",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\haspds_windows.dll",
     "file": "executables/rest/bin/haspds_windows.dll",
     "bytes": 2511360,
     "sha256": "10CA4C53D3D32B91DEFE86612B65FB45B84D4426AFD340E866E53C910B052FA0"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\hdinst_windows.dll",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\hdinst_windows.dll",
     "file": "executables/rest/bin/hdinst_windows.dll",
     "bytes": 671112,
     "sha256": "A7A9ECA43679A48BBD4ABD7A609966503A457F2CFB6DEC692C9926A146D1BA8D"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\HyperQAnalysisRest.exe",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\HyperQAnalysisRest.exe",
     "file": "executables/rest/bin/HyperQAnalysisRest.exe",
-    "bytes": 3196928,
-    "sha256": "0819CC235D8C28129A2759CA4E7FB1961C5B6E5DAD6A3B3CCC1706DE8D2D207A"
+    "bytes": 3179520,
+    "sha256": "8C87E929D9567782261F11A021AF96F9AB81AFC5C94B5B2AFFF8D209E4B494C6"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\HyperQAnalysisRest.exe.config",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\HyperQAnalysisRest.exe.config",
     "file": "executables/rest/bin/HyperQAnalysisRest.exe.config",
     "bytes": 3192,
     "sha256": "575181B28A39857F13A43BFB2A906E26FDCA461835585370B15A98EC9F07F912"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\HyperQAnalysisRest.pdb",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\HyperQAnalysisRest.pdb",
     "file": "executables/rest/bin/HyperQAnalysisRest.pdb",
-    "bytes": 121240,
-    "sha256": "4F06DA835E8187B7D908ED59CABDE9D302324CAA9FBE9DAF806E742FBB810631"
+    "bytes": 96276,
+    "sha256": "912A3A3A221F3F5B344EA1A2D289511A63B8BC9E8C8784DB3DC8E7092F0BF810"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\HyperQAnalysisRestCli.exe",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\HyperQAnalysisRestCli.exe",
     "file": "executables/rest/bin/HyperQAnalysisRestCli.exe",
-    "bytes": 82432,
-    "sha256": "F8FC51F566D68771C761DD528A5ED47A3061B3DAAB94C61CCC29205C92F62BFA"
+    "bytes": 75264,
+    "sha256": "CE26215C55FA18CE59A12659964822294CA4B9C08F0B0E904BA2919309BFE90B"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\HyperQAnalysisRestCli.exe.config",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\HyperQAnalysisRestCli.exe.config",
     "file": "executables/rest/bin/HyperQAnalysisRestCli.exe.config",
     "bytes": 1633,
     "sha256": "D13D5879657D54A1C588E4CB4D1274E9E65CE90D2D82C9E280D9F36E2BA35AB3"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\HyperQAnalysisRestCli.pdb",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\HyperQAnalysisRestCli.pdb",
     "file": "executables/rest/bin/HyperQAnalysisRestCli.pdb",
-    "bytes": 43624,
-    "sha256": "6C1EBD12339A0BCD4600C04D8616CB85A1F21E8C61EFF7300C68E7F77A6AA945"
+    "bytes": 32120,
+    "sha256": "42CC40E02255D64F7AC43405DE15EEF4923BF12E2E62408A5D3DC53506D95CC3"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\HyperQReportRestCli.exe",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\HyperQReportRestCli.exe",
     "file": "executables/rest/bin/HyperQReportRestCli.exe",
-    "bytes": 15872,
-    "sha256": "820F2239CC3452E3570E76D7496454BF95E3607AE0AC90AC86C1E3203FBEB946"
+    "bytes": 15360,
+    "sha256": "FF288D179A9E0C5648BD00E469F2E0B9EDCC55CA13AEEEB3F34B02CE84685B38"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\HyperQReportRestCli.exe.config",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\HyperQReportRestCli.exe.config",
     "file": "executables/rest/bin/HyperQReportRestCli.exe.config",
     "bytes": 1339,
     "sha256": "40FFA2C157C074FABEF83E02F12A192971CF5513341F42A0A3448532D8B21855"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\HyperQReportRestCli.pdb",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\HyperQReportRestCli.pdb",
     "file": "executables/rest/bin/HyperQReportRestCli.pdb",
-    "bytes": 12092,
-    "sha256": "200DE8AE34669E1CEABF913C47C4E94E9344A6478605A669DC0671F5FB779754"
+    "bytes": 10908,
+    "sha256": "CBB7A33E4230174D4FFD5105C16A6F63AB2D35E41FEBD4D05180563B28D40FD0"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\libSkiaSharp.dylib",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\libSkiaSharp.dylib",
     "file": "executables/rest/bin/libSkiaSharp.dylib",
     "bytes": 15116016,
     "sha256": "169E3C792CD1D364E518C9D693D74580659569DFF8BAFB4719C7576A556BCCC3"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\License.dll",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\License.dll",
     "file": "executables/rest/bin/License.dll",
     "bytes": 33280,
     "sha256": "8FBED1B9C66EE24F2D6266DF76D3D96460D9DD7EA56CDBE187CF1AE5D2FD82DA"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\log4net.dll",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\log4net.dll",
     "file": "executables/rest/bin/log4net.dll",
     "bytes": 225280,
     "sha256": "03E04AB9CCE911F84FE6AF1F639B683AA1394C3701AD8A6D506F0607C00A8F59"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\MathNet.Numerics.dll",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\MathNet.Numerics.dll",
     "file": "executables/rest/bin/MathNet.Numerics.dll",
     "bytes": 1689600,
     "sha256": "3958748CE40A282D30FED4B06F8C8F62C476F482134E34D927ECB7B48B0CDA8B"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\MathNet.Numerics.xml",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\MathNet.Numerics.xml",
     "file": "executables/rest/bin/MathNet.Numerics.xml",
     "bytes": 3746638,
     "sha256": "1BD944AA1A85A4F6D98924D53FF1CFD74B79C8379E77B72AA9174BDAC02DF43E"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\Microsoft.Bcl.Numerics.dll",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\Microsoft.Bcl.Numerics.dll",
     "file": "executables/rest/bin/Microsoft.Bcl.Numerics.dll",
     "bytes": 21280,
     "sha256": "5EDBC36E5D507B9CE5C8A0BFA23F646A00C7CCFFE095D87B543554386FD44452"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\Microsoft.Bcl.Numerics.xml",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\Microsoft.Bcl.Numerics.xml",
     "file": "executables/rest/bin/Microsoft.Bcl.Numerics.xml",
     "bytes": 23525,
     "sha256": "6C8C52661D5D3D4D29365CE74D530E561C8AB0F1C05B45531CCB41FF1ACC75C7"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\MortaraAccess.dll",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\MortaraAccess.dll",
     "file": "executables/rest/bin/MortaraAccess.dll",
     "bytes": 47616,
     "sha256": "D259B7B81433966F50F341AC72562EBCF01C37B064551C8246E3547B45741D42"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\MySql.Data.dll",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\MySql.Data.dll",
     "file": "executables/rest/bin/MySql.Data.dll",
     "bytes": 274432,
     "sha256": "D83D3FCA1CDF80EC072EEDB296A10EE9707302918763CCB33D6CCBC56C42F9ED"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\Newtonsoft.Json.dll",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\Newtonsoft.Json.dll",
     "file": "executables/rest/bin/Newtonsoft.Json.dll",
     "bytes": 711952,
     "sha256": "E1E27AF7B07EEEDF5CE71A9255F0422816A6FC5849A483C6714E1B472044FA9D"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\Newtonsoft.Json.xml",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\Newtonsoft.Json.xml",
     "file": "executables/rest/bin/Newtonsoft.Json.xml",
     "bytes": 713541,
     "sha256": "79EE87D4EDE8783461DE05B93379D576F6E8575D4AB49359F15897A854B643C4"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\Npgsql.dll",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\Npgsql.dll",
     "file": "executables/rest/bin/Npgsql.dll",
     "bytes": 670720,
     "sha256": "566137AB65FAD1F5463D42D100F7807CFA86C1B2A830725D96591E51DD144E20"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\Npgsql.xml",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\Npgsql.xml",
     "file": "executables/rest/bin/Npgsql.xml",
     "bytes": 407464,
     "sha256": "A2D01ADC6EDB9FBCACF59D3299676DC79DB4801C539316203F194633745B95CB"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\NPOI.Core.dll",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\NPOI.Core.dll",
     "file": "executables/rest/bin/NPOI.Core.dll",
     "bytes": 1933312,
     "sha256": "52A4EFE9E655B8914423B731AF99662F964D24DACC0C09FE622A89504802D13F"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\NPOI.Core.pdb",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\NPOI.Core.pdb",
     "file": "executables/rest/bin/NPOI.Core.pdb",
     "bytes": 888384,
     "sha256": "87ECC5B727DEA5E723CF06C5A03540BD7DEE5122F12D61CEF50B0C6F6B675A96"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\NPOI.Core.xml",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\NPOI.Core.xml",
     "file": "executables/rest/bin/NPOI.Core.xml",
     "bytes": 2438635,
     "sha256": "4E598966AE951CE277917D1A0B2B4557F3B0B2DDA225BB0E8DF708600EAA6F6C"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\NPOI.OOXML.dll",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\NPOI.OOXML.dll",
     "file": "executables/rest/bin/NPOI.OOXML.dll",
     "bytes": 1213440,
     "sha256": "9CDF8A863393699738FFF2C32CDB25929A75D9203A9D3CCB391B8E0FC2840D69"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\NPOI.OOXML.pdb",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\NPOI.OOXML.pdb",
     "file": "executables/rest/bin/NPOI.OOXML.pdb",
     "bytes": 302760,
     "sha256": "78BFE0A4E2301FADBBF7ECC7CB25C011A928BC9014C9D8C08D2EEF2EC83F9A54"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\NPOI.OOXML.xml",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\NPOI.OOXML.xml",
     "file": "executables/rest/bin/NPOI.OOXML.xml",
     "bytes": 671256,
     "sha256": "21B4232839A9E266FD9C2D9DD6626C4107160899AA202F25C92A14E28BABCE12"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\NPOI.OpenXml4Net.dll",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\NPOI.OpenXml4Net.dll",
     "file": "executables/rest/bin/NPOI.OpenXml4Net.dll",
     "bytes": 100864,
     "sha256": "F35C1CDC84752994A0FBB3F09FB8129F58EF332A0F0BEC7DD4EE0910E513EAD8"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\NPOI.OpenXml4Net.pdb",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\NPOI.OpenXml4Net.pdb",
     "file": "executables/rest/bin/NPOI.OpenXml4Net.pdb",
     "bytes": 41284,
     "sha256": "65AE9FB84E4097B92FDA80266C5DED72F7DB5AC3949BD46477BEB546D735D2C5"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\NPOI.OpenXml4Net.xml",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\NPOI.OpenXml4Net.xml",
     "file": "executables/rest/bin/NPOI.OpenXml4Net.xml",
     "bytes": 167722,
     "sha256": "0F379B4170B42C57BEFFF364CF957886D5248B13EEAB99052A238DFAAEC8CD68"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\NPOI.OpenXmlFormats.dll",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\NPOI.OpenXmlFormats.dll",
     "file": "executables/rest/bin/NPOI.OpenXmlFormats.dll",
     "bytes": 2173440,
     "sha256": "F4ECCE70F31628EA2866FA35708168EFD1B27A8D54DCD22E3581D2180BF52DAD"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\NPOI.OpenXmlFormats.pdb",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\NPOI.OpenXmlFormats.pdb",
     "file": "executables/rest/bin/NPOI.OpenXmlFormats.pdb",
     "bytes": 834992,
     "sha256": "504F31B84E7281212F36EF260C3A5D22705A63779ED279A8ECB3D457A1C2FAE1"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\NPOI.OpenXmlFormats.xml",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\NPOI.OpenXmlFormats.xml",
     "file": "executables/rest/bin/NPOI.OpenXmlFormats.xml",
     "bytes": 196429,
     "sha256": "F985855EF5920775B2EE1BB4FA4E883789F2D80A213C08F5B04B5D9BC92A3B53"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\Persistence.dll",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\Persistence.dll",
     "file": "executables/rest/bin/Persistence.dll",
-    "bytes": 126976,
-    "sha256": "356475F182DFAE1021BFBBB7258027B0D75CDC054E271CD1FD8F27E932E4C118"
+    "bytes": 115200,
+    "sha256": "545103EFFCC523B83CAC56F74D8DA835322EA0398534CD29F34610765CFCA7CB"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\Persistence.pdb",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\Persistence.pdb",
     "file": "executables/rest/bin/Persistence.pdb",
-    "bytes": 79844,
-    "sha256": "58A6878C2900686EAC0974CDF13D19EC8A2C5B629EB44C26FAE6251D21CA4146"
+    "bytes": 62644,
+    "sha256": "2B1DA00F1AD6A4782C7EB58DFB8B3A7B09AB34645CECDE58A9E36C57F16D3A5F"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\PrintPlugin.dll",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\PrintPlugin.dll",
     "file": "executables/rest/bin/PrintPlugin.dll",
-    "bytes": 242688,
-    "sha256": "BBC6B49C0EE168A321A252B962C87961BF5F8E943CAC6C962316B36B86F09BEE"
+    "bytes": 216576,
+    "sha256": "8272DAE0462A78354C1C47F1A06F07234249BF82F0CC2FBBAEECE9807B7A2EBD"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\PrintPlugin.dll.config",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\PrintPlugin.dll.config",
     "file": "executables/rest/bin/PrintPlugin.dll.config",
     "bytes": 1431,
     "sha256": "61912C85131F8C5D6B19BE7C73213DEAA65E0B9641D4A7A38396903EA739D9DB"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\PrintPlugin.pdb",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\PrintPlugin.pdb",
     "file": "executables/rest/bin/PrintPlugin.pdb",
-    "bytes": 994816,
-    "sha256": "5E0EA7389D1A3B19BB01848D3F2DC22CAD72F9480CC88E93421A9E1D6F0C6540"
+    "bytes": 923136,
+    "sha256": "F6B1E0B3F9B587FBC5215F72ABAE5D072C0E2A83DEF057F3924571F394A30050"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\RBush.dll",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\RBush.dll",
     "file": "executables/rest/bin/RBush.dll",
     "bytes": 20480,
     "sha256": "1E8D99CDE9A6C0BF5FC272445C0FA18EE58B4E99C11DDBD6ABF6540A5F5B8C4F"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\ScottPlot.dll",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\ScottPlot.dll",
     "file": "executables/rest/bin/ScottPlot.dll",
     "bytes": 696320,
     "sha256": "76ED30F90E94A7D5731C1741393536E7B103DA86C7A7418DAD9C421A6C2FB63F"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\ScottPlot.xml",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\ScottPlot.xml",
     "file": "executables/rest/bin/ScottPlot.xml",
     "bytes": 408053,
     "sha256": "CB760759EF61354478C8FE950982C52B36F44F0D3C223DD91066923C071409A5"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\SkiaSharp.dll",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\SkiaSharp.dll",
     "file": "executables/rest/bin/SkiaSharp.dll",
     "bytes": 806464,
     "sha256": "E70C3C876FC7FCB33A35738431076490EAE47D348133BAD0808D6ABF5A716056"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\SkiaSharp.pdb",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\SkiaSharp.pdb",
     "file": "executables/rest/bin/SkiaSharp.pdb",
     "bytes": 218180,
     "sha256": "8F150F9615797CFD806340849FFA1C55D41FFA9B8CB1C174F70004572A15020F"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\SkiaSharp.xml",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\SkiaSharp.xml",
     "file": "executables/rest/bin/SkiaSharp.xml",
     "bytes": 1371671,
     "sha256": "967119CEEABE29D7F19AE9C88E277A5527CB170E60ADA563928DF03529AF22F5"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\Spire.XLS.dll",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\Spire.XLS.dll",
     "file": "executables/rest/bin/Spire.XLS.dll",
     "bytes": 22096864,
     "sha256": "D879C7EF3AD0CC0BE79B10C0AF8EA08FCD4EFA601D4CF2242892276E512AAFB0"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\Spire.XLS.xml",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\Spire.XLS.xml",
     "file": "executables/rest/bin/Spire.XLS.xml",
     "bytes": 4012341,
     "sha256": "7F330C005426E99C7229DC2DDE649E3729E96FE7D13F8FAA8590C61593AE76DE"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\System.Buffers.dll",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\System.Buffers.dll",
     "file": "executables/rest/bin/System.Buffers.dll",
     "bytes": 23856,
     "sha256": "3AF1E07305BED0ABE0CF32D9854E0A7F5F470216ADEE1B87D02350BE09D31B35"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\System.Buffers.xml",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\System.Buffers.xml",
     "file": "executables/rest/bin/System.Buffers.xml",
     "bytes": 11058,
     "sha256": "8E6AA4FDAED88B8D3206373A8E17BA6120DEE03B1A2AFBD897821D4AF3CFF14E"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\System.Collections.Immutable.dll",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\System.Collections.Immutable.dll",
     "file": "executables/rest/bin/System.Collections.Immutable.dll",
     "bytes": 180984,
     "sha256": "34F95499EC194A7F82BFA1E1D4962048705204BD226ECF6ACCE044D39B1D6CEF"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\System.Collections.Immutable.xml",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\System.Collections.Immutable.xml",
     "file": "executables/rest/bin/System.Collections.Immutable.xml",
     "bytes": 778480,
     "sha256": "72A5651D000EBC2378DBCA227967B95A07C9960F8E8C5110ED1DFD83C0DB98A4"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\System.Drawing.Common.dll",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\System.Drawing.Common.dll",
     "file": "executables/rest/bin/System.Drawing.Common.dll",
     "bytes": 44424,
     "sha256": "0B1E23603F49613B623A82A2B04260642AB8B118D138726DDA6556BEAD77B966"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\System.Memory.dll",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\System.Memory.dll",
     "file": "executables/rest/bin/System.Memory.dll",
     "bytes": 142240,
     "sha256": "BF3FB84664F4097F1A8A9BC71A51DCF8CF1A905D4080A4D290DA1730866E856F"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\System.Memory.xml",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\System.Memory.xml",
     "file": "executables/rest/bin/System.Memory.xml",
     "bytes": 13950,
     "sha256": "D5714C96607EB1A9D0F90F57CA194D8A9C3EDE0656A1D1F461E78B209F054813"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\System.Numerics.Vectors.dll",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\System.Numerics.Vectors.dll",
     "file": "executables/rest/bin/System.Numerics.Vectors.dll",
     "bytes": 115856,
     "sha256": "1D3EF8698281E7CF7371D1554AFEF5872B39F96C26DA772210A33DA041BA1183"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\System.Numerics.Vectors.xml",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\System.Numerics.Vectors.xml",
     "file": "executables/rest/bin/System.Numerics.Vectors.xml",
     "bytes": 183484,
     "sha256": "AE2C3DE9AD57D7091D9F44DCDEE3F88ECCF2BA7CB43ADC9BB24769154A532DC7"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\System.Runtime.CompilerServices.Unsafe.dll",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\System.Runtime.CompilerServices.Unsafe.dll",
     "file": "executables/rest/bin/System.Runtime.CompilerServices.Unsafe.dll",
     "bytes": 19224,
     "sha256": "2D6F419D641682D8EFC4A40E850D2E85DE519D6823B93DAF2AEEE63206D4E32D"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\System.Runtime.CompilerServices.Unsafe.xml",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\System.Runtime.CompilerServices.Unsafe.xml",
     "file": "executables/rest/bin/System.Runtime.CompilerServices.Unsafe.xml",
     "bytes": 21820,
     "sha256": "C1E52A90793F1E326EECF664DCB3A50535F71746A7AFB912440316BFECFBC8C6"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\System.Text.Json.dll",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\System.Text.Json.dll",
     "file": "executables/rest/bin/System.Text.Json.dll",
     "bytes": 644888,
     "sha256": "86C3F263AE9B4469AB1266C80471087082447EB4A38E6B97BF5E84DE15C07A1D"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\System.Text.Json.xml",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\System.Text.Json.xml",
     "file": "executables/rest/bin/System.Text.Json.xml",
     "bytes": 537044,
     "sha256": "2CE568CC3584F2C68E3037A4D2529E4467BF955D5B433790291E914D7A95366A"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\System.Threading.Tasks.Extensions.dll",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\System.Threading.Tasks.Extensions.dll",
     "file": "executables/rest/bin/System.Threading.Tasks.Extensions.dll",
     "bytes": 25864,
     "sha256": "2804E53913A5F6B8663F27A902EE8E939559C0991CE02399FF10595392F2340A"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\System.Threading.Tasks.Extensions.xml",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\System.Threading.Tasks.Extensions.xml",
     "file": "executables/rest/bin/System.Threading.Tasks.Extensions.xml",
     "bytes": 19242,
     "sha256": "7CF27BE42C70D5873B3611762BEB297121A401352C8ADA01C7D3C4B6ACB20E14"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\System.ValueTuple.dll",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\System.ValueTuple.dll",
     "file": "executables/rest/bin/System.ValueTuple.dll",
     "bytes": 25232,
     "sha256": "E905D102585B22C6DF04F219AF5CBDBFA7BC165979E9788B62DF6DCC165E10F4"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\System.ValueTuple.xml",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\System.ValueTuple.xml",
     "file": "executables/rest/bin/System.ValueTuple.xml",
     "bytes": 142,
     "sha256": "C37E163FA76629C196460C7B4D54E95B1A46A4C66AB7B6F3311959C8137DC5F1"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\arm64\\libSkiaSharp.dll",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\arm64\\libSkiaSharp.dll",
     "file": "executables/rest/bin/arm64/libSkiaSharp.dll",
     "bytes": 7948344,
     "sha256": "3E6A5A4CEB45D0E1003F070AE66E2B92E8CC6D5B8FD6E7FC890109F121BAC46B"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\Resources\\Resources.cn.lang",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\Resources\\Resources.cn.lang",
     "file": "executables/rest/bin/Resources/Resources.cn.lang",
     "bytes": 10970,
     "sha256": "9EADE219C069A2B9A3603C50CB8B17B12256388673977B1FCE4F824B87380106"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\Resources\\Resources.en.lang",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\Resources\\Resources.en.lang",
     "file": "executables/rest/bin/Resources/Resources.en.lang",
     "bytes": 11034,
     "sha256": "235D4D4F05325375766F0BFD7F0DDE44385B7890BA8DA6BAC5A7A7571E2AC2AF"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\Templates\\Rdiagnosis.xlsx",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\Templates\\Rdiagnosis.xlsx",
     "file": "executables/rest/bin/Templates/Rdiagnosis.xlsx",
     "bytes": 10045,
     "sha256": "A4AE78E44A7C9EA857271940BEEA96D25B8A5DFA9AEE937FAF1FCFDF5CA69885"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\Templates\\Rprint_template.xlsx",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\Templates\\Rprint_template.xlsx",
     "file": "executables/rest/bin/Templates/Rprint_template.xlsx",
     "bytes": 21422,
     "sha256": "3BE817851C16595407237055E6608F6A34EFEBD6F530C23EF7C8F3B807F09A5C"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\x64\\libSkiaSharp.dll",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\x64\\libSkiaSharp.dll",
     "file": "executables/rest/bin/x64/libSkiaSharp.dll",
     "bytes": 9414216,
     "sha256": "9A0D95E8CAAA852C70D085AF6A40A744242172AD9EA3FD6BC7599875A8A1DBCD"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\net48\\x86\\libSkiaSharp.dll",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\net48\\x86\\libSkiaSharp.dll",
     "file": "executables/rest/bin/x86/libSkiaSharp.dll",
     "bytes": 7980600,
     "sha256": "57500C7BB65F8DB8D2EE40CC8F9736D950789912F7B1EC33944DAD6C472C0D99"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\Config\\bsp.properties",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\Config\\bsp.properties",
     "file": "executables/rest/config/bsp.properties",
-    "bytes": 258,
-    "sha256": "3AE76A66E537B36F67DCFAD3C4148D1FD58936693C44D026EB55551041B7A927"
+    "bytes": 196,
+    "sha256": "15F143EBFA1D9C0211307384B44D6193B4FA6AE60F543E84BB7FCDA6831C8B40"
   },
   {
     "package": "rest",
-    "source": "E:\\git\\RestILSpy\\bin\\x86\\Debug\\Config\\HyperQAnalysisRest.exe.config",
+    "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\Config\\HyperQAnalysisRest.exe.config",
     "file": "executables/rest/config/HyperQAnalysisRest.exe.config",
     "bytes": 2539,
     "sha256": "9934B75B42E77CF17E130CEE8DC8655E72E3C5F687E4BB3D2A2A348F12AD5E48"
+  },
+  {
+    "package": "stress",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\arm64\\libHarfBuzzSharp.dll",
+    "file": "executables/stress/bin/arm64/libHarfBuzzSharp.dll",
+    "bytes": 1879624,
+    "sha256": "FAB6EE18E5892D06320F255023EDEB482237B4E067AA0B21EF1FB566B0C2CAB8"
+  },
+  {
+    "package": "stress",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\arm64\\libSkiaSharp.dll",
+    "file": "executables/stress/bin/arm64/libSkiaSharp.dll",
+    "bytes": 7948344,
+    "sha256": "3E6A5A4CEB45D0E1003F070AE66E2B92E8CC6D5B8FD6E7FC890109F121BAC46B"
+  },
+  {
+    "package": "stress",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\libHarfBuzzSharp.dylib",
+    "file": "executables/stress/bin/libHarfBuzzSharp.dylib",
+    "bytes": 2889712,
+    "sha256": "4E17DB01B6F3B8DD11559C40E2157646248FC9BD7C44F0B2600C8538BFE08EBC"
+  },
+  {
+    "package": "stress",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\libSkiaSharp.dylib",
+    "file": "executables/stress/bin/libSkiaSharp.dylib",
+    "bytes": 15116016,
+    "sha256": "169E3C792CD1D364E518C9D693D74580659569DFF8BAFB4719C7576A556BCCC3"
+  },
+  {
+    "package": "stress",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\x64\\libHarfBuzzSharp.dll",
+    "file": "executables/stress/bin/x64/libHarfBuzzSharp.dll",
+    "bytes": 1791048,
+    "sha256": "8803AECFB314655AB9EA8DF21AB71870C33B3A581EC9F8DB91C6AA769F10E3DF"
+  },
+  {
+    "package": "stress",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\x64\\libSkiaSharp.dll",
+    "file": "executables/stress/bin/x64/libSkiaSharp.dll",
+    "bytes": 9414216,
+    "sha256": "9A0D95E8CAAA852C70D085AF6A40A744242172AD9EA3FD6BC7599875A8A1DBCD"
+  },
+  {
+    "package": "stress",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\x86\\libHarfBuzzSharp.dll",
+    "file": "executables/stress/bin/x86/libHarfBuzzSharp.dll",
+    "bytes": 1488440,
+    "sha256": "A4ED5882C500F3FD3807383D3B7FE2AD07547C0649846E7735ABA64B77515B85"
   }
 ]
