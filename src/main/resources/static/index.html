@@ -40,9 +40,11 @@
       <section class="card jobs-card" id="organization-management">
         <div class="section-title"><h2 data-i18n="manageOrganizations">Organizations</h2><button id="refresh-organizations" type="button" class="quiet" data-i18n="refresh">Refresh</button></div>
         <form id="organization-form" class="organization-form">
+          <div><label for="organization-id" data-i18n="organizationId">Organization ID</label><input id="organization-id" maxlength="36" pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,35}" autocomplete="off" placeholder="Generate automatically" data-i18n-placeholder="generateAutomatically" aria-describedby="organization-id-hint"></div>
           <div><label for="organization-name" data-i18n="organizationName">Organization name</label><input id="organization-name" maxlength="150" autocomplete="off" required></div>
           <button id="create-organization" type="submit" data-i18n="createOrganization">Create organization</button>
         </form>
+        <p id="organization-id-hint" class="hint" data-i18n="organizationIdHint">Optional: 1-36 letters, digits, hyphens, or underscores; start with a letter or digit.</p>
         <p id="organization-status" class="hint" role="status"></p>
         <div id="organizations" class="organizations"></div>
       </section>

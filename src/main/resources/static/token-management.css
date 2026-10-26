@@ -13,12 +13,15 @@
 .token-actions .danger{color:#a3332d}
 @media(max-width:1000px){.token-form{grid-template-columns:repeat(2,minmax(0,1fr))}.token-form button{width:100%}}
 @media(max-width:800px){.token-form{grid-template-columns:1fr}.issued-token{grid-template-columns:minmax(0,1fr)}.token-actions{justify-content:flex-start;flex-wrap:wrap}}
-.organization-form{display:grid;grid-template-columns:minmax(180px,1fr) auto;gap:14px;align-items:end;margin:22px 0 18px}
+.organization-form{display:grid;grid-template-columns:minmax(180px,1fr) minmax(180px,1.5fr) auto;gap:14px;align-items:end;margin:22px 0 12px}
 .organization-form label{margin-top:0}.organization-form button{margin:0;height:47px;white-space:nowrap}
 .organization-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center;padding:16px 0;border-top:1px solid var(--line)}
 .organization-info{display:flex;flex-direction:column;gap:5px;overflow-wrap:anywhere;font-size:14px}
 .organization-actions{display:flex;gap:8px}.organization-actions .danger{color:#a3332d}.organization-actions button:disabled{cursor:not-allowed}
-.organization-editor{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center}
+.organization-id{font-family:Consolas,monospace}
+.organization-editor{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) auto auto;gap:10px;align-items:end}
+.organization-editor label{margin:0 0 9px}.organization-edit-hint{grid-column:1/-1;margin:0}
 .organization-editor button{margin:0;width:auto}.organization-confirmation{grid-column:1/-1}.organization-confirmation .danger{background:#a3332d}
 .organization-confirmation button{margin-right:10px}.exam-badges{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
-@media(max-width:600px){.organization-form{grid-template-columns:1fr}.organization-row{grid-template-columns:1fr}.organization-actions{justify-content:flex-start}.organization-editor{grid-template-columns:1fr 1fr}.organization-editor input{grid-column:1/-1}.exam-badges{justify-content:flex-start}}
+@media(max-width:800px){.organization-form{grid-template-columns:repeat(2,minmax(0,1fr))}.organization-form button{grid-column:1/-1}.organization-editor{grid-template-columns:1fr 1fr}.organization-editor>div{grid-column:1/-1}}
+@media(max-width:600px){.organization-form{grid-template-columns:1fr}.organization-row{grid-template-columns:1fr}.organization-actions{justify-content:flex-start}.exam-badges{justify-content:flex-start}}

@@ -43,6 +43,7 @@ function reset(message = '') {
   $('organizations').replaceChildren();
   $('organization-status').textContent = '';
   $('organization-name').value = '';
+  $('organization-id').value = '';
   $('token-org').replaceChildren(new Option(t('selectOrganization'), ''), new Option(t('newOrganization'), '__new__'));
   $('token-org-name').value = '';
   updateOrganizationInput();
@@ -119,19 +120,20 @@ function updateOrganizationInput() {
 
 $('token-org').addEventListener('change', updateOrganizationInput);
 
-async function refreshOrganizations(selectedId = '') {
+async function refreshOrganizations(selectedId = '', previousId = '') {
   if (!token) return;
   const activeToken = token;
   const entries = await api('/api/organizations');
   if (activeToken !== token) return;
   organizations = entries;
   renderOrganizations();
-  const selected = selectedId || $('token-org').value;
+  const selected = previousId ? ($('token-org').value === previousId ? selectedId : $('token-org').value)
+    : selectedId || $('token-org').value;
   $('token-org').replaceChildren(new Option(t('selectOrganization'), ''),
     ...entries.map(org => new Option(org.name, org.id)),
     new Option(t('newOrganization'), '__new__'));
   $('token-org').value = [...$('token-org').options].some(option => option.value === selected) ? selected : entries.length ? entries[0].id : '__new__';
-  const uploadSelected = $('upload-org').value;
+  const uploadSelected = previousId && $('upload-org').value === previousId ? selectedId : $('upload-org').value;
   $('upload-org').replaceChildren(new Option(t('selectOrganization'), ''),
     ...entries.map(org => new Option(org.name, org.id)));
   $('upload-org').value = entries.some(org => org.id === uploadSelected) ? uploadSelected : entries[0]?.id || '';
@@ -149,8 +151,9 @@ $('organization-form').addEventListener('submit', async event => {
   $('create-organization').disabled = true;
   try {
     const organization = await api('/api/organizations', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: $('organization-name').value.trim() }) });
+      body: JSON.stringify({ id: $('organization-id').value.trim() || null, name: $('organization-name').value.trim() }) });
     $('organization-name').value = '';
+    $('organization-id').value = '';
     await refreshOrganizations(organization.id);
     $('organization-status').textContent = t('organizationCreated', { name: organization.name });
   } catch (error) { $('organization-status').textContent = I18n.error(error.message); }
@@ -161,7 +164,8 @@ function renderOrganizations() {
   const nodes = organizations.map(org => {
     const row = element('div', 'organization-row', '');
     const info = element('div', 'organization-info', '');
-    info.append(element('strong', '', org.name), element('span', 'hint', t('organizationUsage', {
+    info.append(element('strong', '', org.name), element('span', 'hint organization-id', t('organizationIdValue', { id: org.id })),
+      element('span', 'hint', t('organizationUsage', {
       exams: org.examCount || 0, tokens: org.tokenCount || 0
     })));
     const actions = element('div', 'organization-actions', '');
@@ -174,20 +178,36 @@ function renderOrganizations() {
     editor.hidden = true;
     const name = document.createElement('input');
     name.value = org.name; name.required = true; name.maxLength = 150;
-    name.setAttribute('aria-label', t('editOrganizationName', { name: org.name }));
+    name.id = `organization-name-${org.id}`;
+    const id = document.createElement('input');
+    id.value = org.id; id.required = true; id.maxLength = 36;
+    id.pattern = '[A-Za-z0-9][A-Za-z0-9_\\-]{0,35}';
+    id.id = `organization-id-${org.id}`;
+    const idField = element('div', '', '');
+    const idLabel = element('label', '', t('organizationId'));
+    idLabel.htmlFor = id.id;
+    idField.append(idLabel, id);
+    const nameField = element('div', '', '');
+    const nameLabel = element('label', '', t('organizationName'));
+    nameLabel.htmlFor = name.id;
+    nameField.append(nameLabel, name);
+    const hint = element('p', 'hint organization-edit-hint', t('organizationIdEditHint'));
     const save = element('button', '', t('save'));
     save.type = 'submit';
     const cancel = element('button', 'quiet', t('cancel'));
     cancel.type = 'button';
     cancel.addEventListener('click', () => { editor.hidden = true; info.hidden = false; actions.hidden = false; });
-    editor.append(name, save, cancel);
-    edit.addEventListener('click', () => { editor.hidden = false; info.hidden = true; actions.hidden = true; name.focus(); });
+    editor.append(idField, nameField, save, cancel, hint);
+    edit.addEventListener('click', () => {
+      id.value = org.id; name.value = org.name;
+      editor.hidden = false; info.hidden = true; actions.hidden = true; id.focus();
+    });
     editor.addEventListener('submit', async event => {
       event.preventDefault(); save.disabled = true;
       try {
         const updated = await api(`/api/organizations/${org.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name: name.value.trim() }) });
-        await refreshOrganizations(); await refreshTokens(); await refreshWorkspace();
+          body: JSON.stringify({ id: id.value.trim(), name: name.value.trim() }) });
+        await refreshOrganizations(updated.id, org.id); await refreshTokens(); await refreshWorkspace();
         $('organization-status').textContent = t('organizationUpdated', { name: updated.name });
       } catch (error) { $('organization-status').textContent = I18n.error(error.message); }
       finally { save.disabled = false; }

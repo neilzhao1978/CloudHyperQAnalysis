@@ -229,8 +229,8 @@ class WorkflowIntegrationTest {
         String token = issue("client");
         for (String credential : List.of("", token)) {
             var requests = List.of(get("/api/organizations"), get("/api/organizations/" + ORG_ID),
-                    post("/api/organizations").contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Clinic\"}"),
-                    put("/api/organizations/" + ORG_ID).contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Clinic\"}"),
+                    post("/api/organizations").contentType(MediaType.APPLICATION_JSON).content("{\"id\":\"clinic\",\"name\":\"Clinic\"}"),
+                    put("/api/organizations/" + ORG_ID).contentType(MediaType.APPLICATION_JSON).content("{\"id\":\"clinic\",\"name\":\"Clinic\"}"),
                     delete("/api/organizations/" + ORG_ID));
             for (var request : requests) {
                 if (!credential.isEmpty()) request.header("Authorization", "Bearer " + credential);
@@ -238,6 +238,96 @@ class WorkflowIntegrationTest {
             }
         }
         assertThat(db.queryForObject("SELECT name FROM organization WHERE id = ?", String.class, ORG_ID)).isEqualTo("Test Organization");
+    }
+
+    @Test void organizationIdsCanBeEnteredAndEdited() throws Exception {
+        String admin = login();
+        http.perform(post("/api/organizations").header("Authorization", "Bearer " + admin)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"id\":\" clinic_01 \",\"name\":\"Clinic\"}"))
+                .andExpect(status().isCreated()).andExpect(header().string("Location", "/api/organizations/clinic_01"))
+                .andExpect(jsonPath("$.id").value("clinic_01"));
+        http.perform(put("/api/organizations/clinic_01").header("Authorization", "Bearer " + admin)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"id\":\"Clinic-02\",\"name\":\"Renamed Clinic\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value("Clinic-02"))
+                .andExpect(jsonPath("$.name").value("Renamed Clinic"));
+        http.perform(get("/api/organizations/clinic_01").header("Authorization", "Bearer " + admin))
+                .andExpect(status().isNotFound());
+        http.perform(get("/api/organizations/Clinic-02").header("Authorization", "Bearer " + admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value("Clinic-02"));
+    }
+
+    @Test void organizationIdsRejectUnsafeValuesAndConflictsWithoutChangingAssignments() throws Exception {
+        String admin = login();
+        for (String invalid : List.of("", "   ", "x".repeat(37), "../clinic", "clinic/name", "clinic\\\\name",
+                "clinic name", "clinic?name", "clinic#name", "机构", "_clinic", "-clinic")) {
+            for (var request : List.of(post("/api/organizations"), put("/api/organizations/" + ORG_ID))) {
+                http.perform(request.header("Authorization", "Bearer " + admin).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"id\":\"" + invalid + "\",\"name\":\"Clinic\"}"))
+                        .andExpect(status().isBadRequest());
+            }
+        }
+        String token = issue("client");
+        String job = submit(token, AnalysisType.REST, "AUTO");
+        db.update("INSERT INTO organization(id,name) VALUES (?,?)", OTHER_ORG_ID, "Other Clinic");
+        http.perform(post("/api/organizations").header("Authorization", "Bearer " + admin)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"id\":\"" + ORG_ID + "\",\"name\":\"Clinic\"}"))
+                .andExpect(status().isConflict());
+        http.perform(put("/api/organizations/" + ORG_ID).header("Authorization", "Bearer " + admin)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"id\":\"" + OTHER_ORG_ID + "\",\"name\":\"Renamed\"}"))
+                .andExpect(status().isConflict());
+        http.perform(put("/api/organizations/" + ORG_ID).header("Authorization", "Bearer " + admin)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"id\":\"new-id\",\"name\":\"Other Clinic\"}"))
+                .andExpect(status().isConflict());
+        assertThat(db.queryForObject("SELECT name FROM organization WHERE id = ?", String.class, ORG_ID)).isEqualTo("Test Organization");
+        assertThat(auth.authenticate(token).orElseThrow().orgId()).isEqualTo(ORG_ID);
+        assertThat(jobs.find(job, "client", ORG_ID, false)).isPresent();
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM organization WHERE id = 'new-id'", Integer.class)).isZero();
+    }
+
+    @Test void organizationIdChangesPreserveTokensExamsPdfsAndStoredObjects() throws Exception {
+        String token = issue("client");
+        String revoked = issue("revoked-client");
+        db.update("UPDATE api_token SET revoked_at = CURRENT_TIMESTAMP WHERE token_value = ?", revoked);
+        db.update("INSERT INTO organization(id,name) VALUES (?,?)", OTHER_ORG_ID, "Other Clinic");
+        String other = issue("client", OTHER_ORG_ID);
+        String job = submit(token, AnalysisType.REST, "AUTO");
+        String pdf = submitPdfVersion(token, RECORDING_PDF, null, "first version");
+        String version = db.queryForObject("SELECT staging_id FROM uploaded_pdf WHERE id = ?", String.class, pdf);
+        assertThat(submitPdfVersion(token, RECORDING_PDF, null, "second version")).isEqualTo(pdf);
+        String pending = submitPdf(token, RECORDING_PDF.replace("115403", "120000"), null);
+        worker.process(jobs.claimNext().orElseThrow());
+        var artifacts = db.queryForList("SELECT * FROM exam_artifact ORDER BY id");
+        var history = db.queryForList("SELECT * FROM uploaded_pdf_version ORDER BY version_id");
+        String exam = jobs.find(job, "client", ORG_ID, false).orElseThrow().examId();
+        String admin = login();
+        http.perform(put("/api/organizations/" + ORG_ID).header("Authorization", "Bearer " + admin)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"id\":\"clinic-01\",\"name\":\"Renamed Clinic\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value("clinic-01"))
+                .andExpect(jsonPath("$.examCount").value(2)).andExpect(jsonPath("$.tokenCount").value(2));
+        assertThat(db.queryForList("SELECT org_id FROM api_token WHERE token_value IN (?,?)", String.class, token, revoked))
+                .containsOnly("clinic-01");
+        assertThat(auth.authenticate(revoked)).isEmpty();
+        assertThat(auth.authenticate(token).orElseThrow().orgId()).isEqualTo("clinic-01");
+        assertThat(db.queryForObject("SELECT org_id FROM exam WHERE id = ?", String.class, exam)).isEqualTo("clinic-01");
+        assertThat(pdfRepository.find(pending, "client", "clinic-01", false)).isPresent();
+        assertThat(db.queryForList("SELECT * FROM exam_artifact ORDER BY id")).isEqualTo(artifacts);
+        assertThat(db.queryForList("SELECT * FROM uploaded_pdf_version ORDER BY version_id")).isEqualTo(history);
+        http.perform(get("/api/jobs/" + job + "/input/download").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
+        http.perform(get("/api/pdfs/" + pdf + "/download").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
+        http.perform(get("/api/pdfs/" + pdf + "/versions/" + version + "/download").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
+        http.perform(get("/api/jobs/" + job).header("Authorization", "Bearer " + other)).andExpect(status().isNotFound());
+        http.perform(get("/api/pdfs/" + pdf).header("Authorization", "Bearer " + other)).andExpect(status().isNotFound());
+        assertThat(submit(token, AnalysisType.REST, "AUTO")).isEqualTo(job);
+        assertThat(delivery.deliverDue()).isEqualTo(1);
+        assertThat(JsonPath.<String>read(receiver.requests.getFirst().body(), "$.exam.organization.id")).isEqualTo("clinic-01");
+        String newJob = submitXml(token, recording(AnalysisType.REST), null, RECORDING_XML.replace("115403", "120000"));
+        assertThat(jobs.artifacts(newJob)).allSatisfy(artifact -> assertThat(artifact.objectKey()).startsWith("tests/clinic-01/"));
+        assertThat(pdfRepository.find(pending, "client", "clinic-01", false).orElseThrow().status()).isEqualTo("STORED");
+        http.perform(delete("/api/organizations/clinic-01").header("Authorization", "Bearer " + admin))
+                .andExpect(status().isConflict());
     }
 
     @Test void organizationNamesAreValidatedAndDuplicatesOrMissingIdsAreRejected() throws Exception {

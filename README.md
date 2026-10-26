@@ -84,17 +84,19 @@ Build-machine verification: `./scripts/verify-release.ps1 -ReleaseZip <release.z
 
 ## API
 
+See the [complete API reference](docs/api-reference.md) for server endpoints, request formats, Upload Agent local APIs, and outbound delivery acknowledgements.
+
 | Method and route | Purpose |
 | --- | --- |
 | `POST /api/auth/token` | Admin password login; JSON `{ "username": "...", "password": "..." }` returns an admin `accessToken`, `tokenType`, and `expiresAt` |
 | `POST /api/auth/logout` | Revoke the current admin login token |
 | `GET /api/organizations` | Admin-only list of organizations available for token issuance and exam uploads |
 | `GET /api/organizations/{id}` | Admin-only organization details and exam/token counts |
-| `POST /api/organizations` | Admin-only create; JSON `{ "name": "Clinic name" }` |
-| `PUT /api/organizations/{id}` | Admin-only rename; JSON `{ "name": "New name" }`; ID and assignments remain unchanged |
+| `POST /api/organizations` | Admin-only create; JSON `{ "id": "clinic-01", "name": "Clinic name" }`; omit `id` to generate a UUID |
+| `PUT /api/organizations/{id}` | Admin-only edit; JSON `{ "id": "new-clinic-id", "name": "New name" }`; omit `id` to retain it. Linked exams and tokens follow ID changes |
 | `DELETE /api/organizations/{id}` | Admin-only delete of an organization with no exams or issued tokens; otherwise `409` |
 | `GET /api/tokens` | Admin-only list of issued API tokens, their users, expiry, and revocation state |
-| `POST /api/tokens` | Admin-only issue; JSON `{ "username": "...", "orgId": "<organization UUID>", "expiresAt": "2026-10-09T12:00:00Z" }`, or replace `orgId` with `"organizationName": "New organization"` to create one; expiry defaults to eight hours |
+| `POST /api/tokens` | Admin-only issue; JSON `{ "username": "...", "orgId": "<organization ID>", "expiresAt": "2026-10-09T12:00:00Z" }`, or replace `orgId` with `"organizationName": "New organization"` to create one; expiry defaults to eight hours |
 | `DELETE /api/tokens/{id}` | Admin-only revoke of an issued API token |
 | `GET /api/exams` | Latest 100 exams visible to the caller, including `orgId`, patient name, age, sex, exam time, and whether Rest or Stress jobs are present |
 | `GET /api/exams/recent` | Latest 20 visible exams by exam time (newest first); admins see exam summaries from all uploaders/organizations, API-token users see only their own organization's exams they contributed to. Each has authorized recordings/input/output metadata and current `delivery` state (or `null`); other uploaders' recordings and PDFs remain excluded |
@@ -115,6 +117,8 @@ Build-machine verification: `./scripts/verify-release.ps1 -ReleaseZip <release.z
 | `GET /api/pdfs/{id}/versions/{versionId}/download` | Temporary signed COS URL for an authorized stored PDF version |
 
 All routes except admin password login require `Authorization: Bearer <accessToken>`. Admin login tokens can manage API tokens and submit jobs. Issued API tokens can submit, list, and download only their owner's jobs in their assigned organization; they cannot manage tokens. Older API tokens without an organization can read only unassigned historical records and must be reissued before submitting new jobs.
+
+Administrators can enter an organization ID when creating it, or edit the ID and name in **Organizations**. Leave the creation ID blank to generate a UUID. Custom IDs use 1-36 ASCII letters, digits, hyphens, or underscores, starting with a letter or digit; IDs and names must be unique. Flyway V20 adds cascading ID updates so existing exams, PDF history, issued tokens (including revoked tokens), and delivery records retain their organization. Existing COS keys remain unchanged and authorized downloads continue to work; new recordings use the updated ID. Update upload agents or integrations configured with the old ID after changing it. `docs/organization-ids.png` shows the form with synthetic organizations.
 
 ```powershell
 $admin = Invoke-RestMethod -Method Post -Uri http://localhost:8080/api/auth/token `

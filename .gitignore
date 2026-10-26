@@ -26,3 +26,4 @@
 /upload-agent/upload-agent
 /upload-agent/*.exe
 /upload-agent/dist/
+/scripts/__pycache__/

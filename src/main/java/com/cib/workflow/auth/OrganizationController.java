@@ -20,13 +20,13 @@ public class OrganizationController {
 
     @PostMapping
     public ResponseEntity<OrganizationService.Organization> create(@RequestBody OrganizationRequest request) {
-        var organization = organizations.create(request.name());
+        var organization = organizations.create(request.id(), request.name());
         return ResponseEntity.created(URI.create("/api/organizations/" + organization.id())).body(organization);
     }
 
     @PutMapping("/{id}")
     public OrganizationService.Organization update(@PathVariable String id, @RequestBody OrganizationRequest request) {
-        return organizations.update(id, request.name());
+        return organizations.update(id, request.id(), request.name());
     }
 
     @DeleteMapping("/{id}")
@@ -35,5 +35,5 @@ public class OrganizationController {
         return ResponseEntity.noContent().build();
     }
 
-    public record OrganizationRequest(String name) { }
+    public record OrganizationRequest(String id, String name) { }
 }

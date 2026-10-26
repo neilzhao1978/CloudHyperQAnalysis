@@ -26,21 +26,23 @@ public class OrganizationService {
     }
 
     @Transactional
-    public Organization create(String name) {
+    public Organization create(String requestedId, String name) {
         name = name(name);
-        String id = UUID.randomUUID().toString();
+        String id = requestedId == null ? UUID.randomUUID().toString() : id(requestedId);
         try { db.update("INSERT INTO organization(id,name) VALUES (?,?)", id, name); }
         catch (DuplicateKeyException e) { throw duplicate(); }
         return get(id);
     }
 
     @Transactional
-    public Organization update(String id, String name) {
+    public Organization update(String id, String requestedId, String name) {
         name = name(name);
+        String updatedId = requestedId == null ? id : id(requestedId);
         lock(id);
-        try { db.update("UPDATE organization SET name = ? WHERE id = ?", name, id); }
+        // ON UPDATE CASCADE keeps exams and all issued tokens attached to this organization.
+        try { db.update("UPDATE organization SET id = ?, name = ? WHERE id = ?", updatedId, name, id); }
         catch (DuplicateKeyException e) { throw duplicate(); }
-        return get(id);
+        return get(updatedId);
     }
 
     @Transactional
@@ -67,7 +69,16 @@ public class OrganizationService {
         return name;
     }
 
-    private ApiException duplicate() { return new ApiException(HttpStatus.CONFLICT, "Organization already exists. Select it from the list."); }
+    private String id(String value) {
+        String id = value.trim();
+        if (!id.matches("[A-Za-z0-9][A-Za-z0-9_-]{0,35}")) {
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    "Organization ID must be 1-36 letters, digits, hyphens, or underscores and start with a letter or digit.");
+        }
+        return id;
+    }
+
+    private ApiException duplicate() { return new ApiException(HttpStatus.CONFLICT, "Organization ID or name already exists."); }
 
     private Organization map(java.sql.ResultSet rs, int row) throws java.sql.SQLException {
         return new Organization(rs.getString("id"), rs.getString("name"), rs.getLong("exam_count"), rs.getLong("token_count"));
