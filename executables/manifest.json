@@ -1,518 +1,518 @@
 [
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\AlgorithmInterface.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\AlgorithmInterface.dll",
     "file": "executables/stress/bin/AlgorithmInterface.dll",
     "bytes": 79872,
     "sha256": "A6B18833AE109E485380E4AE78F32D6D05A187E00B4C598584094FD18D84F84C"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\BouncyCastle.Crypto.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\BouncyCastle.Crypto.dll",
     "file": "executables/stress/bin/BouncyCastle.Crypto.dll",
     "bytes": 2918960,
     "sha256": "0BD5FDC4F438FFA4EAD4CC8B3A0D32C02A43F0855A75724B242CF35476503ACE"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\BouncyCastle.Cryptography.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\BouncyCastle.Cryptography.dll",
     "file": "executables/stress/bin/BouncyCastle.Cryptography.dll",
     "bytes": 6867224,
     "sha256": "AEC227154FC549739FF5A07920723641F773CE65D05DCA70B215183C93E9641D"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\BSP_Engine_Algorithm.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\BSP_Engine_Algorithm.dll",
     "file": "executables/stress/bin/BSP_Engine_Algorithm.dll",
     "bytes": 347648,
     "sha256": "42E42C8F1AE63B12C6C8E8B14A58BA0D8AFF5CC8578557DB0926AC2996ACB935"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\BSPAccess.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\BSPAccess.dll",
     "file": "executables/stress/bin/BSPAccess.dll",
     "bytes": 67584,
     "sha256": "1CEFE1C39FC0817451E32C6A6850BD3E11B3D807A22C1DFAE377ED8CD036FBDC"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\BSPResources.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\BSPResources.dll",
     "file": "executables/stress/bin/BSPResources.dll",
     "bytes": 31744,
     "sha256": "0CD6F15DDC0C9519AAE9612A7466C05D9B17061EF404266D433F86BDA5D73CCA"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\BSPResources.pdb",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\BSPResources.pdb",
     "file": "executables/stress/bin/BSPResources.pdb",
     "bytes": 8040,
     "sha256": "9EDFE65F4689F2F4CD9FED837632C4ADBC10E150B15D0DF6D032713367A26033"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\ChartFX.Designer.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\ChartFX.Designer.dll",
     "file": "executables/stress/bin/ChartFX.Designer.dll",
     "bytes": 184320,
     "sha256": "B7D7005E7727EA8F5DD3C7E4959D9C5BAC9DBA86BB49285D3B7EFC2FC002FEC9"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\ChartFX.WinForms.Adornments.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\ChartFX.WinForms.Adornments.dll",
     "file": "executables/stress/bin/ChartFX.WinForms.Adornments.dll",
     "bytes": 172032,
     "sha256": "0B8C499D3F82D56C7AA8A2665C77A89FDC9822779E0312254CC1A80905E15F9A"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\ChartFX.WinForms.Annotation.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\ChartFX.WinForms.Annotation.dll",
     "file": "executables/stress/bin/ChartFX.WinForms.Annotation.dll",
     "bytes": 151552,
     "sha256": "F6E5A8A83049DA352596341B7AAA82049538AE0EC16FC8B741B0E57B154A6C92"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\ChartFX.WinForms.Base.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\ChartFX.WinForms.Base.dll",
     "file": "executables/stress/bin/ChartFX.WinForms.Base.dll",
     "bytes": 40960,
     "sha256": "DF12C8531D0B2A2D3D05DF54E1CC134BDA1B876CBBDBAB9006EE7796E494BF37"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\ChartFX.WinForms.Data.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\ChartFX.WinForms.Data.dll",
     "file": "executables/stress/bin/ChartFX.WinForms.Data.dll",
     "bytes": 45056,
     "sha256": "73563CFD230F013FD171DD9F4D82EE486F55845A71D446B64CCAB02BC06C2CD3"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\ChartFX.WinForms.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\ChartFX.WinForms.dll",
     "file": "executables/stress/bin/ChartFX.WinForms.dll",
     "bytes": 1277952,
     "sha256": "F12FC87DAE267BDB553EE9EBCF46A63E1966E7DE71EB907951A11949127B7A3F"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\ChartFX.WinForms.Wrapper.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\ChartFX.WinForms.Wrapper.dll",
     "file": "executables/stress/bin/ChartFX.WinForms.Wrapper.dll",
     "bytes": 139264,
     "sha256": "0A87E1058C9A480D2BD10C21266A13DEFBAD0C96B7FD731F753E08D292588C0D"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\ChartFX.WinForms.Wrapper.Exporter.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\ChartFX.WinForms.Wrapper.Exporter.dll",
     "file": "executables/stress/bin/ChartFX.WinForms.Wrapper.Exporter.dll",
     "bytes": 49152,
     "sha256": "5545206404352F1DD43E829DE49493FF3BF4F279DFE4606B81849D17761348A1"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\ChartFX.Wizard.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\ChartFX.Wizard.dll",
     "file": "executables/stress/bin/ChartFX.Wizard.dll",
     "bytes": 1073152,
     "sha256": "09EC36F01796D029C2749C7D92051FA601290095E68A9F439A8F608FC76E605E"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\CommonUtils.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\CommonUtils.dll",
     "file": "executables/stress/bin/CommonUtils.dll",
     "bytes": 48128,
     "sha256": "C7189470D4BC59353889D3254B367C5B50A5CC7A7461C0451C2E32794AF195D6"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\CommonUtils.pdb",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\CommonUtils.pdb",
     "file": "executables/stress/bin/CommonUtils.pdb",
     "bytes": 17412,
     "sha256": "BC7DDDD59454ED96305E43E36EF7CA5A9365D4DBD51E27D05411BF0E38039413"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\DAQInterface.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\DAQInterface.dll",
     "file": "executables/stress/bin/DAQInterface.dll",
     "bytes": 87552,
     "sha256": "0971DFBE7775180E3B482A854BEFF3B690FE09C25ACFA926147D868E3634C1A4"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\DAQInterface.pdb",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\DAQInterface.pdb",
     "file": "executables/stress/bin/DAQInterface.pdb",
     "bytes": 50844,
     "sha256": "ECD4581DD1AFDA7830EC95EF5D23782EE27F0BC0F7279036661DAF4D974FA509"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\ECGConversion.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\ECGConversion.dll",
     "file": "executables/stress/bin/ECGConversion.dll",
     "bytes": 198656,
     "sha256": "8525F83BF078634CDE8E90ABAF03A6CE28E856B5C26E8A04E9B54F66252F14A3"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\Enums.NET.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\Enums.NET.dll",
     "file": "executables/stress/bin/Enums.NET.dll",
     "bytes": 144896,
     "sha256": "ECD86E3F0E912EE729C9D02BFCF6252B32585B6DD7594EAE67FBFF00D9B936FF"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\GemBox.Spreadsheet.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\GemBox.Spreadsheet.dll",
     "file": "executables/stress/bin/GemBox.Spreadsheet.dll",
     "bytes": 12038656,
     "sha256": "2BA81D620CB5971C643BBA83CD4C87FFE55D5E741ECA763ED7C6F56AE066E638"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\GUIUtils.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\GUIUtils.dll",
     "file": "executables/stress/bin/GUIUtils.dll",
     "bytes": 700928,
     "sha256": "B60C478AAE110570A94501188CBC5C766A34D0C8009243841D1F504D730E44C7"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\GUIUtils.pdb",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\GUIUtils.pdb",
     "file": "executables/stress/bin/GUIUtils.pdb",
     "bytes": 77140,
     "sha256": "8D1B77B91DC1C3751B07597E32C247B09DE00F11D641C2EBE0569E61E511E5F2"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\HarfBuzzSharp.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\HarfBuzzSharp.dll",
     "file": "executables/stress/bin/HarfBuzzSharp.dll",
     "bytes": 216992,
     "sha256": "913A0AA2782D346B1D0001525FA7AA8DE92FB6EDD71D24A1D1650951A597893B"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\hasp_windows_84934.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\hasp_windows_84934.dll",
     "file": "executables/stress/bin/hasp_windows_84934.dll",
     "bytes": 520192,
     "sha256": "6728E5D423CC07A1DFD394EF990102E0460A0CF22AAAEE6CA78FD5B2DDE358B4"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\HyperQAnalysis.exe",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\HyperQAnalysis.exe",
     "file": "executables/stress/bin/HyperQAnalysis.exe",
     "bytes": 3980800,
     "sha256": "81B1FC079B456E6C9B8208AC004C573466B3B6BD5D987289AABC00E74C86E005"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\HyperQAnalysis.exe.config",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\HyperQAnalysis.exe.config",
     "file": "executables/stress/bin/HyperQAnalysis.exe.config",
     "bytes": 3304,
     "sha256": "109C8038680E1D3C722E19CB01F68BC5610D87C271B7CD3E0FF076267DFCC5CE"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\HyperQAnalysis.pdb",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\HyperQAnalysis.pdb",
     "file": "executables/stress/bin/HyperQAnalysis.pdb",
     "bytes": 117452,
     "sha256": "E19CAF80B59D9626C9B8766BA21F6248400D6A97725009FC465B3CA3D0C82723"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\HyperQAnalysisCli.exe",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\HyperQAnalysisCli.exe",
     "file": "executables/stress/bin/HyperQAnalysisCli.exe",
-    "bytes": 97792,
-    "sha256": "5FC1A4726F389DC791EF7FA83450BDA40D6707A6F645AB6B8189D26F309C1161"
+    "bytes": 107520,
+    "sha256": "510C4B401C9450AE63F69A8DCCF4931174D70CA59A2CC8251E09341831959509"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\HyperQAnalysisCli.exe.config",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\HyperQAnalysisCli.exe.config",
     "file": "executables/stress/bin/HyperQAnalysisCli.exe.config",
     "bytes": 1381,
     "sha256": "F79068FA942DA61B102B59E02E7CC2791905F17C5AD53FFE49C95AC6EE677ADA"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\HyperQAnalysisCli.pdb",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\HyperQAnalysisCli.pdb",
     "file": "executables/stress/bin/HyperQAnalysisCli.pdb",
-    "bytes": 48360,
-    "sha256": "A0AD486F4B78A0EFCC952E25CCC0F4D770FC4C20674F6985840770CA854470A8"
+    "bytes": 65028,
+    "sha256": "8A167DF6B1E9C73FFA223EDF16C96DE9B13C267234C94A2D5A51FBB7D09F40A3"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\HyperQReportCli.exe",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\HyperQReportCli.exe",
     "file": "executables/stress/bin/HyperQReportCli.exe",
     "bytes": 14848,
     "sha256": "7772411E112E011F6160100F1742D7C31EB04FA8E94C18BF277C53B5E1A0C6D8"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\HyperQReportCli.exe.config",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\HyperQReportCli.exe.config",
     "file": "executables/stress/bin/HyperQReportCli.exe.config",
     "bytes": 1138,
     "sha256": "55D679E090A26359FC14FD08E15CEFF020874EC18C2DB1C328C5AF6C3AB32B98"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\HyperQReportCli.pdb",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\HyperQReportCli.pdb",
     "file": "executables/stress/bin/HyperQReportCli.pdb",
     "bytes": 10852,
     "sha256": "165B0B906DFE9C0777153728B630D31F856F0B50213D2C6A0D915FA1EE4F4F89"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\ICSharpCode.SharpZipLib.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\ICSharpCode.SharpZipLib.dll",
     "file": "executables/stress/bin/ICSharpCode.SharpZipLib.dll",
     "bytes": 200704,
     "sha256": "9D6E68AC49EDB48F7BAB4040AB29872B22C83733992EF42B73A119E9FC97CBF9"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\License.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\License.dll",
     "file": "executables/stress/bin/License.dll",
     "bytes": 28160,
     "sha256": "5836700C1213ECAEC59F7910E3B9ACB4596DAE77BBF2A323BC63528832BD23B1"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\License.pdb",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\License.pdb",
     "file": "executables/stress/bin/License.pdb",
     "bytes": 11936,
     "sha256": "23FC65E08F061C0461B09A2B9FC2C4BE4010BD7BEF3D687D87738B91204E5473"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\log4net.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\log4net.dll",
     "file": "executables/stress/bin/log4net.dll",
     "bytes": 225280,
     "sha256": "03E04AB9CCE911F84FE6AF1F639B683AA1394C3701AD8A6D506F0607C00A8F59"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\Microsoft.Bcl.Numerics.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\Microsoft.Bcl.Numerics.dll",
     "file": "executables/stress/bin/Microsoft.Bcl.Numerics.dll",
     "bytes": 21280,
     "sha256": "5EDBC36E5D507B9CE5C8A0BFA23F646A00C7CCFFE095D87B543554386FD44452"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\MortaraAccess.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\MortaraAccess.dll",
     "file": "executables/stress/bin/MortaraAccess.dll",
     "bytes": 47616,
     "sha256": "D259B7B81433966F50F341AC72562EBCF01C37B064551C8246E3547B45741D42"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\MySql.Data.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\MySql.Data.dll",
     "file": "executables/stress/bin/MySql.Data.dll",
     "bytes": 442880,
     "sha256": "0AC4081FAF9A2E2F9F4F18C99D7644ABFB73A3DF30131245BFE9B4E4BE49B82F"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\Newtonsoft.Json.Bson.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\Newtonsoft.Json.Bson.dll",
     "file": "executables/stress/bin/Newtonsoft.Json.Bson.dll",
     "bytes": 97720,
     "sha256": "34A686521CA86DC4ACE3C96FBEBBC59ACE9EDAC6FE7EF0C89B7C58DF36AEAD26"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\Newtonsoft.Json.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\Newtonsoft.Json.dll",
     "file": "executables/stress/bin/Newtonsoft.Json.dll",
     "bytes": 489472,
     "sha256": "0516D4109263C126C779E4E8F5879349663FA0A5B23D6D44167403E14066E6F9"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\Npgsql.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\Npgsql.dll",
     "file": "executables/stress/bin/Npgsql.dll",
     "bytes": 670720,
     "sha256": "566137AB65FAD1F5463D42D100F7807CFA86C1B2A830725D96591E51DD144E20"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\PdfSharp.Charting.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\PdfSharp.Charting.dll",
     "file": "executables/stress/bin/PdfSharp.Charting.dll",
     "bytes": 94208,
     "sha256": "D1E8A01B4CA760CC0E0D23E673FF082C40E8DD08A296A4BC391EDC54A441C2FB"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\PdfSharp.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\PdfSharp.dll",
     "file": "executables/stress/bin/PdfSharp.dll",
     "bytes": 581632,
     "sha256": "C318A0666E5A03052BBB32A47FF701F55058B63621ED4727549106F91D17677F"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\Persistence.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\Persistence.dll",
     "file": "executables/stress/bin/Persistence.dll",
     "bytes": 118272,
     "sha256": "1A2D20D1EB28C71E42CF1BDEC42BAA2982D5B271BCB2AC73D9A95C4FD1631114"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\Persistence.dll.config",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\Persistence.dll.config",
     "file": "executables/stress/bin/Persistence.dll.config",
     "bytes": 535,
     "sha256": "33366A4F061EC95E4702873D02838E9670C7BB7CA9018215630F0A84C4C4ACAA"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\Persistence.pdb",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\Persistence.pdb",
     "file": "executables/stress/bin/Persistence.pdb",
     "bytes": 68116,
     "sha256": "88312DF758B2CA3BDD124638093F25FDF956D29D0B0E731D9B4941161ECFC978"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\PrintPlugin.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\PrintPlugin.dll",
     "file": "executables/stress/bin/PrintPlugin.dll",
     "bytes": 105472,
     "sha256": "FF0DF1C6D95CDE8891FD756D411952F0618FB8DC314F0D6CAA3C4C589746370E"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\PrintPlugin.dll.config",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\PrintPlugin.dll.config",
     "file": "executables/stress/bin/PrintPlugin.dll.config",
     "bytes": 1447,
     "sha256": "C0B0BA22593F789531E9E291931C3E7099C78105D68CA38613534CA9A05647C3"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\PrintPlugin.pdb",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\PrintPlugin.pdb",
     "file": "executables/stress/bin/PrintPlugin.pdb",
     "bytes": 261632,
     "sha256": "92F31413396E50730A70DD09C5CA58D4FB27BE02CC59A8782BDCB7DFFF6B4777"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\SkiaSharp.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\SkiaSharp.dll",
     "file": "executables/stress/bin/SkiaSharp.dll",
     "bytes": 801688,
     "sha256": "1589CC112F8EADF4D8F41339A1FFD7FAF600DBACE22B438604AF6F76D9F224D9"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\System.Buffers.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\System.Buffers.dll",
     "file": "executables/stress/bin/System.Buffers.dll",
     "bytes": 23856,
     "sha256": "3AF1E07305BED0ABE0CF32D9854E0A7F5F470216ADEE1B87D02350BE09D31B35"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\System.Drawing.Common.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\System.Drawing.Common.dll",
     "file": "executables/stress/bin/System.Drawing.Common.dll",
     "bytes": 44424,
     "sha256": "0B1E23603F49613B623A82A2B04260642AB8B118D138726DDA6556BEAD77B966"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\System.Memory.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\System.Memory.dll",
     "file": "executables/stress/bin/System.Memory.dll",
     "bytes": 148760,
     "sha256": "41B5E1A4C59ABDB1CE1467F58C3D9FD06D39DFF4FC61D500A2410FECE8037F4B"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\System.Numerics.Vectors.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\System.Numerics.Vectors.dll",
     "file": "executables/stress/bin/System.Numerics.Vectors.dll",
     "bytes": 115856,
     "sha256": "1D3EF8698281E7CF7371D1554AFEF5872B39F96C26DA772210A33DA041BA1183"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\System.Runtime.CompilerServices.Unsafe.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\System.Runtime.CompilerServices.Unsafe.dll",
     "file": "executables/stress/bin/System.Runtime.CompilerServices.Unsafe.dll",
     "bytes": 19224,
     "sha256": "2D6F419D641682D8EFC4A40E850D2E85DE519D6823B93DAF2AEEE63206D4E32D"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\System.Threading.Tasks.Extensions.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\System.Threading.Tasks.Extensions.dll",
     "file": "executables/stress/bin/System.Threading.Tasks.Extensions.dll",
     "bytes": 25864,
     "sha256": "2804E53913A5F6B8663F27A902EE8E939559C0991CE02399FF10595392F2340A"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\System.ValueTuple.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\System.ValueTuple.dll",
     "file": "executables/stress/bin/System.ValueTuple.dll",
     "bytes": 25232,
     "sha256": "E905D102585B22C6DF04F219AF5CBDBFA7BC165979E9788B62DF6DCC165E10F4"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\Resources\\Resource.cn-ZH.resx",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\Resources\\Resource.cn-ZH.resx",
     "file": "executables/stress/bin/Resources/Resource.cn-ZH.resx",
     "bytes": 12981,
     "sha256": "F2EC7C3C3068F8B731E668BF11DCB40A2B45068B5EA34C4DE841A956BBCA93BA"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\Resources\\Resource.Designer.cs",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\Resources\\Resource.Designer.cs",
     "file": "executables/stress/bin/Resources/Resource.Designer.cs",
     "bytes": 5229,
     "sha256": "CA59F6AC3DA6E764AB54F0CFFC50F53077113F536CD25A55F0BFBEDBB41474A0"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\Resources\\Resource.resx",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\Resources\\Resource.resx",
     "file": "executables/stress/bin/Resources/Resource.resx",
     "bytes": 7461,
     "sha256": "876A7E9F1F2BF0566C5D9C44DC3E8C42DA2A2FDC36EC5E2CF08290FFD0693932"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\Resources\\Resources.cn.lang",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\Resources\\Resources.cn.lang",
     "file": "executables/stress/bin/Resources/Resources.cn.lang",
     "bytes": 12006,
     "sha256": "E59D16BAEE6C699395407C27F7F0DFD372D0AEF2DF78275257ED6CFEE35BEF33"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\Resources\\Resources.en.lang",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\Resources\\Resources.en.lang",
     "file": "executables/stress/bin/Resources/Resources.en.lang",
     "bytes": 12690,
     "sha256": "17C1C530703E5BADFB7413C60A74103D1C5D5188CDE16DBC91BEE4437B7B588D"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\Templates\\print_template_back.xlsx",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\Templates\\print_template_back.xlsx",
     "file": "executables/stress/bin/Templates/print_template_back.xlsx",
     "bytes": 22846,
     "sha256": "3C9D9E9E5CFFEEFBE4325B29DD09210E56957BCDDD7C8A4AA49FD26F197C3BBE"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\Templates\\Sdiagnosis.xlsx",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\Templates\\Sdiagnosis.xlsx",
     "file": "executables/stress/bin/Templates/Sdiagnosis.xlsx",
     "bytes": 10290,
     "sha256": "4D00E5E9CB2DBEF72E4C3CB8418DEC63CDD7D967DDF24E28DCC3F906E9C2E3CF"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\Templates\\Sprint_template_old.xlsx",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\Templates\\Sprint_template_old.xlsx",
     "file": "executables/stress/bin/Templates/Sprint_template_old.xlsx",
     "bytes": 22442,
     "sha256": "E67344D7DE8DDCFCB8ACAC802B92961B442DABE20EFC46BAB0DD4F7C0DC683F5"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\Templates\\Sprint_template.xlsx",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\Templates\\Sprint_template.xlsx",
     "file": "executables/stress/bin/Templates/Sprint_template.xlsx",
-    "bytes": 138574,
-    "sha256": "67A5C17BB04BFFD8DDDD76FA07111873CF2DAEBDDD647A7983D89D6D53BD8F8F"
+    "bytes": 21979,
+    "sha256": "8FA952A9D3484B77EEC32E4D92A4F65641A31D995CDD35F54BF21B2AE7239E60"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\x86\\libSkiaSharp.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\x86\\libSkiaSharp.dll",
     "file": "executables/stress/bin/x86/libSkiaSharp.dll",
     "bytes": 7980600,
     "sha256": "57500C7BB65F8DB8D2EE40CC8F9736D950789912F7B1EC33944DAD6C472C0D99"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\Config\\bsp.properties",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\Config\\bsp.properties",
     "file": "executables/stress/config/bsp.properties",
     "bytes": 329,
     "sha256": "410FF7FBE49BE272D45E85584CF1ED2697E0C377EF90EDAAC30071F7D7379BEE"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\Config\\HyperQAnalysis.exe.config",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\Config\\HyperQAnalysis.exe.config",
     "file": "executables/stress/config/HyperQAnalysis.exe.config",
     "bytes": 2545,
     "sha256": "F93D9A31E4846F98A03C8B4DFDE9626F49EF0D033DB74B4505CC62121E15DF2A"
@@ -1233,49 +1233,49 @@
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\arm64\\libHarfBuzzSharp.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\arm64\\libHarfBuzzSharp.dll",
     "file": "executables/stress/bin/arm64/libHarfBuzzSharp.dll",
     "bytes": 1879624,
     "sha256": "FAB6EE18E5892D06320F255023EDEB482237B4E067AA0B21EF1FB566B0C2CAB8"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\arm64\\libSkiaSharp.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\arm64\\libSkiaSharp.dll",
     "file": "executables/stress/bin/arm64/libSkiaSharp.dll",
     "bytes": 7948344,
     "sha256": "3E6A5A4CEB45D0E1003F070AE66E2B92E8CC6D5B8FD6E7FC890109F121BAC46B"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\libHarfBuzzSharp.dylib",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\libHarfBuzzSharp.dylib",
     "file": "executables/stress/bin/libHarfBuzzSharp.dylib",
     "bytes": 2889712,
     "sha256": "4E17DB01B6F3B8DD11559C40E2157646248FC9BD7C44F0B2600C8538BFE08EBC"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\libSkiaSharp.dylib",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\libSkiaSharp.dylib",
     "file": "executables/stress/bin/libSkiaSharp.dylib",
     "bytes": 15116016,
     "sha256": "169E3C792CD1D364E518C9D693D74580659569DFF8BAFB4719C7576A556BCCC3"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\x64\\libHarfBuzzSharp.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\x64\\libHarfBuzzSharp.dll",
     "file": "executables/stress/bin/x64/libHarfBuzzSharp.dll",
     "bytes": 1791048,
     "sha256": "8803AECFB314655AB9EA8DF21AB71870C33B3A581EC9F8DB91C6AA769F10E3DF"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\x64\\libSkiaSharp.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\x64\\libSkiaSharp.dll",
     "file": "executables/stress/bin/x64/libSkiaSharp.dll",
     "bytes": 9414216,
     "sha256": "9A0D95E8CAAA852C70D085AF6A40A744242172AD9EA3FD6BC7599875A8A1DBCD"
   },
   {
     "package": "stress",
-    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-updated-5b8634c2-ccc7-4992-9fbc-85b317f55548\\bin\\x86\\Release\\net48\\x86\\libHarfBuzzSharp.dll",
+    "source": "E:\\git\\CloudHyperQAnalysis\\target\\stress-exercise-fix-bfc090f1-1e00-4b28-a9dc-39b287d14ddf\\bin\\x86\\Debug\\net48\\x86\\libHarfBuzzSharp.dll",
     "file": "executables/stress/bin/x86/libHarfBuzzSharp.dll",
     "bytes": 1488440,
     "sha256": "A4ED5882C500F3FD3807383D3B7FE2AD07547C0649846E7735ABA64B77515B85"

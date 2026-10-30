@@ -15,6 +15,10 @@ func TestParseFileNameAcceptsServiceFormat(t *testing.T) {
 		{"郭四姣-20260930-115403-51岁-女.PDF", KindPDF, "郭四姣", "F", 51},
 		{"Anna Maria·Li-20260101-000000-0岁-女.pdf", KindPDF, "Anna Maria·Li", "F", 0},
 		{"O'Neil-20240229-235959-130岁-男.Xml", KindXML, "O'Neil", "M", 130},
+		{"冠脉狭窄合缺血案例一-20211103-155311-男-48岁.xml", KindXML, "冠脉狭窄合缺血案例一", "M", 48},
+		{"冠脉狭窄合缺血案例一-20211103-155311-男-48岁.PdF", KindPDF, "冠脉狭窄合缺血案例一", "M", 48},
+		{"Anna Maria·Li-20260101-000000-女-0岁.pdf", KindPDF, "Anna Maria·Li", "F", 0},
+		{"O'Neil-20240229-235959-男-130岁.XmL", KindXML, "O'Neil", "M", 130},
 	}
 	for _, c := range cases {
 		recording, err := ParseFileName(c.name)
@@ -47,6 +51,14 @@ func TestParseFileNameRejectsWhatTheServiceRejects(t *testing.T) {
 		"-20260930-103307-45岁-男.xml",
 		"周海宁-2026093-103307-45岁-男.xml",
 		"周海宁_20260930_103307_45岁_男.xml",
+		"周海宁-20260230-103307-男-45岁.xml",
+		"周海宁-20260930-246000-男-45岁.xml",
+		"周海宁-20260930-103307-男-131岁.xml",
+		"周海宁-20260930-103307-男-045岁.xml",
+		"周海宁-20260930-103307-M-45岁.xml",
+		"周海宁-20260930-103307-男-45.xml",
+		"周海宁 -20260930-103307-男-45岁.xml",
+		"周海宁-20260930-103307-男-45岁.pdf.tmp",
 	} {
 		if _, err := ParseFileName(name); err == nil {
 			t.Errorf("%s was accepted", name)

@@ -8,12 +8,12 @@ import (
 	"time"
 )
 
-// Mirrors ExamMetadataParser in the service: patientName-yyyyMMdd-HHmmss-age岁-gender.xml|pdf.
+// Mirrors ExamMetadataParser in the service, accepting age/gender in either order.
 var fileNamePattern = regexp.MustCompile(
-	`^([\p{L}][\p{L}\p{M} '·]{0,200})-([0-9]{8})-([0-9]{6})-(0|[1-9][0-9]{0,2})岁-(男|女)\.((?i)xml|pdf)$`)
+	`^([\p{L}][\p{L}\p{M} '·]{0,200})-([0-9]{8})-([0-9]{6})-((0|[1-9][0-9]{0,2})岁-(男|女)|(男|女)-(0|[1-9][0-9]{0,2})岁)\.((?i)xml|pdf)$`)
 
 // ErrFileName is returned for names the service would reject.
-var ErrFileName = errors.New("name must be patientName-yyyyMMdd-HHmmss-age岁-gender.xml or .pdf, using 男 or 女")
+var ErrFileName = errors.New("name must be patientName-yyyyMMdd-HHmmss-age岁-gender or patientName-yyyyMMdd-HHmmss-gender-age岁, ending in .xml or .pdf and using 男 or 女")
 
 const (
 	KindXML = "XML"
@@ -35,7 +35,11 @@ func ParseFileName(name string) (Recording, error) {
 	if match == nil || strings.HasSuffix(match[1], " ") {
 		return Recording{}, ErrFileName
 	}
-	age, err := strconv.Atoi(match[4])
+	ageText, gender := match[5], match[6]
+	if ageText == "" {
+		ageText, gender = match[8], match[7]
+	}
+	age, err := strconv.Atoi(ageText)
 	if err != nil || age > 130 {
 		return Recording{}, ErrFileName
 	}
@@ -45,10 +49,10 @@ func ParseFileName(name string) (Recording, error) {
 		return Recording{}, ErrFileName
 	}
 	recording := Recording{PatientName: match[1], ExamTime: examTime, Age: age, Sex: "F", Kind: KindPDF}
-	if match[5] == "男" {
+	if gender == "男" {
 		recording.Sex = "M"
 	}
-	if strings.EqualFold(match[6], "xml") {
+	if strings.EqualFold(match[9], "xml") {
 		recording.Kind = KindXML
 	}
 	return recording, nil

@@ -62,7 +62,7 @@ public class JobRepository {
         if (db.queryForList("SELECT id FROM organization WHERE id = ? FOR UPDATE", String.class, orgId).isEmpty()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Select a valid organization.");
         }
-        String stem = recordingStem(metadata);
+        String stem = metadata.recordingStem();
         Exam selected = null;
         if (requestedExamId != null && !requestedExamId.isBlank()) {
             validateExam(requestedExamId, username, orgId, admin, metadata);
@@ -89,16 +89,11 @@ public class JobRepository {
         return db.queryForObject("SELECT COUNT(*) FROM analysis_job WHERE exam_id = ?", Integer.class, examId) != 0;
     }
 
-    static String recordingStem(ExamMetadata metadata) {
-        return metadata.patientName() + "-" + metadata.examTime().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"))
-                + "-" + metadata.ageYears() + "岁-" + (metadata.sex().equals("M") ? "男" : "女");
-    }
-
     public void validateExam(String id, String username, String orgId, boolean admin, ExamMetadata metadata) {
         if (id == null || id.isBlank()) return;
         var exam = findExam(id, username, orgId, admin)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Exam not found."));
-        if (!Objects.equals(exam.orgId(), orgId) || !Objects.equals(exam.recordingStem(), recordingStem(metadata))) {
+        if (!Objects.equals(exam.orgId(), orgId) || !Objects.equals(exam.recordingStem(), metadata.recordingStem())) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "The exam must have the same organization and complete recording filename.");
         }
     }

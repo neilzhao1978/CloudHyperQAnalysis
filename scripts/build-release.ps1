@@ -51,6 +51,24 @@ try {
     New-Item -ItemType Directory -Path (Join-Path $stagingDirectory 'app') | Out-Null
     Copy-Item -LiteralPath $jarPath -Destination (Join-Path $stagingDirectory 'app/workflow-api.jar')
 
+    Write-Host 'Testing and packaging the Windows Upload Agent...'
+    Push-Location (Join-Path $projectDirectory 'upload-agent')
+    try {
+        & go test './...'
+        if ($LASTEXITCODE -ne 0) { throw 'Upload Agent tests failed.' }
+    } finally { Pop-Location }
+    $agentOutput = Join-Path $projectDirectory "target/release-agent-build/$([Guid]::NewGuid())"
+    & (Join-Path $projectDirectory 'upload-agent/installer/build-package.ps1') -Output $agentOutput
+    $agentArchives = @(Get-ChildItem -LiteralPath $agentOutput -File -Filter 'HyperQUploadAgent-*-windows-x64.zip')
+    if ($agentArchives.Count -ne 1) { throw 'Expected one Upload Agent installer package.' }
+    $agentArchive = $agentArchives[0]
+    $agentExtracted = Join-Path $agentOutput 'extracted'
+    [IO.Compression.ZipFile]::ExtractToDirectory($agentArchive.FullName, $agentExtracted)
+    Copy-Item -LiteralPath (Join-Path $agentExtracted $agentArchive.BaseName) `
+        -Destination (Join-Path $stagingDirectory 'upload-agent') -Recurse
+    Copy-Item -LiteralPath (Join-Path $projectDirectory 'docs/upload-agent-guide.md') `
+        -Destination (Join-Path $stagingDirectory 'upload-agent/USER-GUIDE.md')
+
     Write-Host 'Building the bundled Java runtime...'
     $runtimeDirectory = Join-Path $stagingDirectory 'runtime'
     # Modern JDKs can link from their runtime image instead of shipping jmods.

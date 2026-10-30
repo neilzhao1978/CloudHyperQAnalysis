@@ -1167,6 +1167,52 @@ class WorkflowIntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.url").value("https://test.cos.example/" + xml.objectKey() + "?signature=test"));
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void genderBeforeAgePairsPdfAndXmlInEitherUploadOrder(boolean pdfFirst) throws Exception {
+        String token = issue("tester");
+        String stem = "冠脉狭窄合缺血案例一-20211103-155311-男-48岁";
+        String pdfId = pdfFirst ? submitPdf(token, stem + ".PDF", null) : null;
+        String examId = pdfFirst ? pdfRepository.find(pdfId, "tester", ORG_ID, false).orElseThrow().examId() : null;
+        String jobId = submitXml(token, recording(AnalysisType.REST), examId, stem + ".XML");
+        examId = jobs.find(jobId, "tester", ORG_ID, false).orElseThrow().examId();
+        if (!pdfFirst) pdfId = submitPdf(token, stem + ".PDF", examId);
+        var pdf = pdfRepository.find(pdfId, "tester", ORG_ID, false).orElseThrow();
+        assertThat(pdf.status()).isEqualTo("STORED");
+        assertThat(pdf.jobId()).isEqualTo(jobId);
+        assertThat(pdf.examId()).isEqualTo(examId);
+        assertThat(jobs.exams("tester", ORG_ID, false)).hasSize(1);
+        assertThat(jobs.exams("tester", ORG_ID, false).getFirst().recordingStem()).isEqualTo(stem);
+        assertThat(submitXml(token, recording(AnalysisType.REST), null, stem + ".XML")).isEqualTo(jobId);
+        worker.process(jobs.claimNext().orElseThrow());
+        assertThat(jobs.find(jobId, "tester", ORG_ID, false).orElseThrow().status()).isEqualTo("SUCCEEDED");
+        assertThat(queueType(examId)).isEqualTo("Rest");
+        assertThat(jobs.artifacts(jobId).stream().filter(a -> a.kind().equals("INPUT")))
+                .extracting(JobRepository.Artifact::fileName).containsExactlyInAnyOrder(stem + ".XML", stem + ".PDF");
+        assertThat(jobs.artifacts(jobId)).allSatisfy(artifact ->
+                assertThat(artifact.objectKey()).startsWith("tests/" + ORG_ID + "/" + stem + "/"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void differentFieldOrdersRequireTheirOwnExactStemPdf(boolean newOrderPdfFirst) throws Exception {
+        String token = issue("tester");
+        String oldStem = "冠脉狭窄合缺血案例一-20211103-155311-48岁-男";
+        String newStem = "冠脉狭窄合缺血案例一-20211103-155311-男-48岁";
+        String pdfStem = newOrderPdfFirst ? newStem : oldStem;
+        String xmlStem = newOrderPdfFirst ? oldStem : newStem;
+        String pdfId = submitPdf(token, pdfStem + ".pdf", null);
+        String pdfExam = pdfRepository.find(pdfId, "tester", ORG_ID, false).orElseThrow().examId();
+        assertThat(submitXmlStatus(token, recording(AnalysisType.REST), pdfExam, null, xmlStem + ".xml")).isEqualTo(400);
+        String first = submitXml(token, recording(AnalysisType.REST), null, xmlStem + ".xml");
+        assertThat(pdfRepository.find(pdfId, "tester", ORG_ID, false).orElseThrow().status()).isEqualTo("WAITING_XML");
+        String second = submitXml(token, recording(AnalysisType.REST), null, pdfStem + ".xml");
+        assertThat(second).isNotEqualTo(first);
+        assertThat(pdfRepository.find(pdfId, "tester", ORG_ID, false).orElseThrow().jobId()).isEqualTo(second);
+        assertThat(jobs.find(first, "tester", ORG_ID, false).orElseThrow().examId()).isNotEqualTo(pdfExam);
+        assertThat(jobs.exams("tester", ORG_ID, false)).hasSize(2);
+    }
+
     @Test void pdfNeedsExactStemAndOtherTimesHaveSeparateExams() throws Exception {
         String token = issue("tester");
         String pdfId = submitPdf(token, RECORDING_PDF, null);

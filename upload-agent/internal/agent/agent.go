@@ -59,7 +59,7 @@ type ScanState struct {
 
 // Messages for files that are skipped or cannot be sent. They are fixed so the UI can translate them.
 const (
-	reasonName      = "The name must be patientName-yyyyMMdd-HHmmss-age岁-gender.xml or .pdf, using 男 or 女."
+	reasonName      = "The name must be patientName-yyyyMMdd-HHmmss-age岁-gender or patientName-yyyyMMdd-HHmmss-gender-age岁, ending in .xml or .pdf and using 男 or 女."
 	reasonEmpty     = "The file is empty."
 	reasonPDFSize   = "PDF exceeds 200 MB."
 	reasonXMLSize   = "Expanded ZIP exceeds the size limit."

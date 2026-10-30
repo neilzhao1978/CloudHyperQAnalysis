@@ -8,7 +8,9 @@ INSTALL
 
 The agent runs as the Windows service "HyperQ Upload Agent", starts with Windows, and restarts
 itself after a failure. It uploads recording XMLs (zipped with their waveform files) and source
-PDFs that were saved today and are named like 周海宁-20260930-103307-45岁-男.XML.
+PDFs that were saved today and are named like 周海宁-20260930-103307-45岁-男.XML or
+周海宁-20260930-103307-男-45岁.XML. Matching XML and PDF files must use the same
+complete filename stem, including age/gender order.
 Program: C:\Program Files\HyperQ Upload Agent
 Data:    C:\ProgramData\HyperQUploadAgent (settings, token, upload history, agent.log)
 
@@ -43,8 +45,9 @@ HyperQ 自动上传程序
    和要监视的文件夹，点击“测试连接”，然后点击“保存”。
 
 程序以 Windows 服务“HyperQ Upload Agent”运行，随 Windows 自动启动，出错后自动重启。
-它会上传当天保存、文件名格式如 周海宁-20260930-103307-45岁-男.XML 的心电 XML（连同波形文件
-打包为 ZIP）和原始 PDF。
+它会上传当天保存、文件名格式如 周海宁-20260930-103307-45岁-男.XML 或
+周海宁-20260930-103307-男-45岁.XML 的心电 XML（连同波形文件打包为 ZIP）和原始 PDF。
+配对的 XML 和 PDF 文件主干必须完全相同，包括年龄和性别的顺序。
 程序目录：C:\Program Files\HyperQ Upload Agent
 数据目录：C:\ProgramData\HyperQUploadAgent（设置、令牌、上传记录和 agent.log）
 

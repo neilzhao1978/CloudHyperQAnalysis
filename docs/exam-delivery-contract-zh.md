@@ -71,7 +71,7 @@ Authorization: Bearer <双方约定的投递令牌>
 
 `organization` 有两个 string 字段：`id` 为机构 ID，`name` 为机构名称。
 
-文件名格式为 `patientName-yyyyMMdd-HHmmss-age岁-gender.xml`，原始 PDF 使用相同主干和 `.pdf` 扩展名。文件名中的时间不是上传时间。
+文件名格式为 `patientName-yyyyMMdd-HHmmss-age岁-gender.xml` 或 `patientName-yyyyMMdd-HHmmss-gender-age岁.xml`，原始 PDF 使用完全相同的主干（包括年龄和性别的顺序）和 `.pdf` 扩展名。文件名中的时间不是上传时间。
 
 ### `recording`
 

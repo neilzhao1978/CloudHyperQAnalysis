@@ -257,8 +257,8 @@ const I18n = (() => {
   function error(message = '') {
     if (!chinese || !message) return message;
     if (errors[message]) return errors[message];
-    const filename = /^Name the (XML|PDF) patientName-yyyyMMdd-HHmmss-age岁-gender\.(xml|pdf), using 男 or 女\.$/.exec(message);
-    if (filename) return `${filename[1]} 文件名必须为：姓名-yyyyMMdd-HHmmss-年龄岁-性别.${filename[2]}，性别使用男或女。`;
+    const filename = /^Name the (XML|PDF) patientName-yyyyMMdd-HHmmss-age岁-gender\.(xml|pdf) or patientName-yyyyMMdd-HHmmss-gender-age岁\.\2, using 男 or 女\.$/.exec(message);
+    if (filename) return `${filename[1]} 文件名必须为：姓名-yyyyMMdd-HHmmss-年龄岁-性别.${filename[2]} 或 姓名-yyyyMMdd-HHmmss-性别-年龄岁.${filename[2]}，性别使用男或女。`;
     const analyzer = /^The analyzer failed \(exit code (-?\d+)\)\. Check the local job log\.$/.exec(message);
     if (analyzer) return `分析程序失败（退出码 ${analyzer[1]}），请检查本地任务日志。`;
     const rejected = /^The delivery endpoint rejected the exam: ([\s\S]*)$/.exec(message);

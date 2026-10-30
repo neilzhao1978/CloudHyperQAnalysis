@@ -14,6 +14,14 @@ QUICK START
    Java's temporary socket files use data\java-sockets to avoid startup
    failures observed with the Windows system TEMP folder.
 
+UPLOAD AGENT (CLINIC COMPUTERS)
+Copy the upload-agent folder to each clinic computer. Double-click its install.cmd
+to install or upgrade the Windows service. Open http://localhost:9001 and configure
+the analysis server address, organization ID, API token, and watched folders.
+See upload-agent/README.txt and upload-agent/USER-GUIDE.md for installation details.
+Recording filenames accept age-gender or gender-age order; matching XML and PDF
+files must use exactly the same filename stem, including field order.
+
 INCLUDED
 - Java 27 runtime, application JAR, web interface, and database migrations.
 - Complete Stress and Rest analysis/report bundles, libraries, native DLLs,
@@ -21,6 +29,7 @@ INCLUDED
 - Signed Microsoft x86 Visual C++ runtime DLLs beside each analyzer; a separate
   Visual C++ redistributable installation is not needed.
 - Launchers and package/Windows requirement checks.
+- Windows x64 Upload Agent, installation/uninstallation scripts, and user guide.
 No separate Java, Maven, Node.js, Python, .NET SDK, or Microsoft Excel installation
 is needed to run this package. Windows PowerShell 5.1 supplied with Windows is
 used by the launchers; PowerShell 7 is not required.

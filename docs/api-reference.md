@@ -118,7 +118,7 @@ Upload uses `multipart/form-data`:
 | `examId` | No | Select a compatible exact-stem PDF-only placeholder or the identical existing recording. |
 | `orgId` | For a new administrator exam | Organization ID. API tokens use their assigned organization. |
 
-Each distinct XML recording has its own exam. Identical XML/waveform reuploads by the same user in the same organization reuse the existing exam/job. Recording filenames follow `patientName-yyyyMMdd-HHmmss-age岁-gender.xml`.
+Each distinct XML recording has its own exam. Identical XML/waveform reuploads by the same user in the same organization reuse the existing exam/job. Recording filenames follow `patientName-yyyyMMdd-HHmmss-age岁-gender.xml` or `patientName-yyyyMMdd-HHmmss-gender-age岁.xml`. Source PDFs accept either order with `.pdf`; the XML and PDF must use exactly the same complete filename stem, including age/gender order.
 
 Job submission and details return `job`, `inputs`, and `outputs`. Active-job retries leave the current job unchanged; completed/discarded jobs return `409`. Retrying a failed recording requires its retained ZIP.
 

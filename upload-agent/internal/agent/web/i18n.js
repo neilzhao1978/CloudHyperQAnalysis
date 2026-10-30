@@ -32,7 +32,7 @@ const I18n = (() => {
     notReady: ['Not configured', '未配置'],
     lastScan: ['Last scan {time}', '最近扫描：{time}'],
     noScan: ['Waiting for the first scan.', '等待首次扫描。'],
-    rulesHint: ['Files are named patientName-yyyyMMdd-HHmmss-age岁-gender.xml or .pdf, for example 周海宁-20260930-103307-45岁-男.XML. Only files saved (created or modified) today are uploaded. Each file is uploaded once; a changed file is uploaded again as a new version.', '文件名格式为：姓名-yyyyMMdd-HHmmss-年龄岁-性别.xml 或 .pdf，例如 周海宁-20260930-103307-45岁-男.XML。只上传当天保存（创建或修改）的文件。每个文件只上传一次；文件内容变化后作为新版本再次上传。'],
+    rulesHint: ['Files are named patientName-yyyyMMdd-HHmmss-age岁-gender or patientName-yyyyMMdd-HHmmss-gender-age岁, ending in .xml or .pdf, for example 周海宁-20260930-103307-男-45岁.XML. Matching XML and PDF files must use the same complete filename stem. Only files saved (created or modified) today are uploaded. Each file is uploaded once; a changed file is uploaded again as a new version.', '文件名格式为：姓名-yyyyMMdd-HHmmss-年龄岁-性别 或 姓名-yyyyMMdd-HHmmss-性别-年龄岁，扩展名为 .xml 或 .pdf，例如 周海宁-20260930-103307-男-45岁.XML。配对的 XML 和 PDF 文件主干必须完全相同。只上传当天保存（创建或修改）的文件。每个文件只上传一次；文件内容变化后作为新版本再次上传。'],
     uploads: ['Latest 20 uploads', '最近 20 条上传记录'],
     refresh: ['Refresh', '刷新'],
     skipped: ['Files not uploaded', '未上传的文件'],
@@ -85,7 +85,7 @@ const I18n = (() => {
     'Upload not found.': '未找到上传记录。',
     'Only uploads that have not succeeded can be retried.': '只能重试未成功的上传。',
     'The agent could not complete the request.': '上传程序未能完成请求。',
-    'The name must be patientName-yyyyMMdd-HHmmss-age岁-gender.xml or .pdf, using 男 or 女.': '文件名必须为：姓名-yyyyMMdd-HHmmss-年龄岁-性别.xml 或 .pdf，性别使用男或女。',
+    'The name must be patientName-yyyyMMdd-HHmmss-age岁-gender or patientName-yyyyMMdd-HHmmss-gender-age岁, ending in .xml or .pdf and using 男 or 女.': '文件名必须为：姓名-yyyyMMdd-HHmmss-年龄岁-性别 或 姓名-yyyyMMdd-HHmmss-性别-年龄岁，扩展名为 .xml 或 .pdf，性别使用男或女。',
     'The file is empty.': '文件为空。',
     'PDF exceeds 200 MB.': 'PDF 文件超过 200 MB。',
     'ZIP exceeds 200 MB.': 'ZIP 文件超过 200 MB。',
@@ -125,8 +125,8 @@ const I18n = (() => {
     if (waveform) return `等待引用的波形文件 ${waveform[1]}。`;
     const http = /^The service replied with HTTP (\d+)\.$/.exec(message);
     if (http) return `服务返回 HTTP ${http[1]}。`;
-    const name = /^Name the (XML|PDF) patientName-yyyyMMdd-HHmmss-age岁-gender\.(xml|pdf), using 男 or 女\.$/.exec(message);
-    if (name) return `${name[1]} 文件名必须为：姓名-yyyyMMdd-HHmmss-年龄岁-性别.${name[2]}，性别使用男或女。`;
+    const name = /^Name the (XML|PDF) patientName-yyyyMMdd-HHmmss-age岁-gender\.(xml|pdf) or patientName-yyyyMMdd-HHmmss-gender-age岁\.\2, using 男 or 女\.$/.exec(message);
+    if (name) return `${name[1]} 文件名必须为：姓名-yyyyMMdd-HHmmss-年龄岁-性别.${name[2]} 或 姓名-yyyyMMdd-HHmmss-性别-年龄岁.${name[2]}，性别使用男或女。`;
     return message;
   }
   function apply() {

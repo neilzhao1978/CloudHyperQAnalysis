@@ -33,7 +33,7 @@ Use specific imperative subjects, such as `Fix Rest waveform resolution`. Descri
 
 Keep credentials in environment variables. Do not commit patient recordings, tokens, generated reports, or failed-job data. Preserve private COS access and per-user job authorization. Update executable bundles through the copy script rather than modifying binaries manually.
 
-Recording XML filenames must follow `patientName-yyyyMMdd-HHmmss-age岁-gender.xml`, such as `郭四姣-20260930-115403-51岁-女.xml`. Use the filename for exam demographics. Store COS artifacts under the organization ID and the filename stem.
+Recording XML filenames must follow `patientName-yyyyMMdd-HHmmss-age岁-gender.xml` or `patientName-yyyyMMdd-HHmmss-gender-age岁.xml`, such as `郭四姣-20260930-115403-51岁-女.xml` or `郭四姣-20260930-115403-女-51岁.xml`. Use the filename for exam demographics and preserve its exact stem, including field order. Store COS artifacts under the organization ID and the filename stem.
 
 Source PDFs follow the same format with `.pdf`. Stage them in `WORK_DIRECTORY/pending-pdfs` until an XML with the exact same filename stem identifies their type; record stored current PDFs as `INPUT` artifacts. Keep one logical PDF per exam/uploader/exact stem, reuse identical current bytes, and replace changed bytes while retaining private version history. Only current versions participate in exam completion and delivery. PDF access stays with the PDF uploader and organization.
 

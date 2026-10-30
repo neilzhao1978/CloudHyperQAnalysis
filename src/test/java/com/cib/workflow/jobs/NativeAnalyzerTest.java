@@ -30,7 +30,7 @@ class NativeAnalyzerTest {
                 calls.add(command);
                 assertThat(timeout).isEqualTo(Duration.ofSeconds(10));
                 if (calls.size() == 1) {
-                    List<String> expected = new ArrayList<>(List.of(fixture.executable().toString(), "-force", "-lang", "cn", fixture.xml().toString()));
+                    List<String> expected = new ArrayList<>(List.of(fixture.executable().toString(), "-force", "-hqlab", "-lang", "cn", fixture.xml().toString()));
                     if (type == AnalysisType.REST) expected.add(ful.toString());
                     assertThat(command).containsExactlyElementsOf(expected);
                     assertThat(working).isEqualTo(fixture.executable().getParent());

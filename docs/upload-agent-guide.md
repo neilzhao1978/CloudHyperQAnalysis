@@ -65,6 +65,8 @@ XML and original PDF names must use the same format:
 ```text
 patientName-yyyyMMdd-HHmmss-age岁-gender.xml
 patientName-yyyyMMdd-HHmmss-age岁-gender.pdf
+patientName-yyyyMMdd-HHmmss-gender-age岁.xml
+patientName-yyyyMMdd-HHmmss-gender-age岁.pdf
 ```
 
 For example, these synthetic files are a matching pair:
@@ -74,7 +76,7 @@ For example, these synthetic files are a matching pair:
 示例患者-20261012-103307-45岁-男.pdf
 ```
 
-The XML and PDF must have exactly the same filename stem. Use `男` or `女`, a valid recording date/time, and an age from 0 to 130. Extensions are case-insensitive. Referenced `.ful` waveform files must exist inside the XML's folder or its subfolders and use safe relative paths in the XML. Keep their names and relative locations consistent with the XML references.
+The age and gender may appear in either order. The XML and PDF must have exactly the same filename stem, including that order. Use `男` or `女`, a valid recording date/time, and an age from 0 to 130. Extensions are case-insensitive. Referenced `.ful` waveform files must exist inside the XML's folder or its subfolders and use safe relative paths in the XML. Keep their names and relative locations consistent with the XML references.
 
 The client:
 
