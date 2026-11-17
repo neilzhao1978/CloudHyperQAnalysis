@@ -1,27 +1,22 @@
-.tokens-section{margin-top:32px;padding-top:30px;border-top:1px solid var(--line)}
-.token-form{display:grid;grid-template-columns:minmax(160px,1fr) minmax(200px,1.2fr) minmax(180px,240px) auto;gap:14px;align-items:end;margin:22px 0 18px}
-.token-form label{margin:0 0 8px}
-.token-form #token-org-name{margin-top:8px}
-.token-form button{height:47px;margin:0;white-space:nowrap}
-.issued-tokens{border-top:1px solid var(--line)}
-.issued-token{display:grid;grid-template-columns:minmax(0,180px) minmax(180px,1fr) auto;gap:16px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
-.issued-token-info{display:flex;flex-direction:column;gap:4px;min-width:0;overflow-wrap:anywhere;font-size:14px}
-.issued-token-info .hint{font-size:12px}
-.issued-token input{min-width:0;font-family:Consolas,monospace}
-.token-actions{display:flex;gap:4px;justify-content:flex-end}
-.token-actions button{padding:9px 10px;white-space:nowrap}
-.token-actions .danger{color:#a3332d}
-@media(max-width:1000px){.token-form{grid-template-columns:repeat(2,minmax(0,1fr))}.token-form button{width:100%}}
-@media(max-width:800px){.token-form{grid-template-columns:1fr}.issued-token{grid-template-columns:minmax(0,1fr)}.token-actions{justify-content:flex-start;flex-wrap:wrap}}
-.organization-form{display:grid;grid-template-columns:minmax(180px,1fr) minmax(180px,1.5fr) auto;gap:14px;align-items:end;margin:22px 0 12px}
-.organization-form label{margin-top:0}.organization-form button{margin:0;height:47px;white-space:nowrap}
-.organization-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center;padding:16px 0;border-top:1px solid var(--line)}
-.organization-info{display:flex;flex-direction:column;gap:5px;overflow-wrap:anywhere;font-size:14px}
-.organization-actions{display:flex;gap:8px}.organization-actions .danger{color:#a3332d}.organization-actions button:disabled{cursor:not-allowed}
-.organization-id{font-family:Consolas,monospace}
-.organization-editor{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) auto auto;gap:10px;align-items:end}
-.organization-editor label{margin:0 0 9px}.organization-edit-hint{grid-column:1/-1;margin:0}
-.organization-editor button{margin:0;width:auto}.organization-confirmation{grid-column:1/-1}.organization-confirmation .danger{background:#a3332d}
-.organization-confirmation button{margin-right:10px}.exam-badges{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
-@media(max-width:800px){.organization-form{grid-template-columns:repeat(2,minmax(0,1fr))}.organization-form button{grid-column:1/-1}.organization-editor{grid-template-columns:1fr 1fr}.organization-editor>div{grid-column:1/-1}}
-@media(max-width:600px){.organization-form{grid-template-columns:1fr}.organization-row{grid-template-columns:1fr}.organization-actions{justify-content:flex-start}.exam-badges{justify-content:flex-start}}
+.token-form, .organization-form { display: grid; gap: 16px; align-items: end; margin: 24px 0 16px; }
+.token-form { grid-template-columns: minmax(130px,1fr) minmax(160px,1.2fr) minmax(170px,1fr) auto; }
+.organization-form { grid-template-columns: minmax(160px,1fr) minmax(180px,1.5fr) auto; }
+.token-form label, .organization-form label { margin: 0 0 8px; }
+.token-form button, .organization-form button { margin: 0; min-height: 44px; white-space: nowrap; }
+#token-org-name { margin-top: 8px; }
+.issued-token { display: grid; grid-template-columns: minmax(0,1fr) minmax(130px,1fr) auto; gap: 18px; align-items: center; padding: 20px 0; border-top: 1px solid var(--line); }
+.issued-token:first-child, .organization-row:first-child { border-top: 0; }
+.issued-token-info, .organization-info { display: flex; flex-direction: column; gap: 6px; min-width: 0; overflow-wrap: anywhere; font-size: 14px; }
+.issued-token input { font-family: Consolas, monospace; font-size: 12px; }
+.token-actions, .organization-actions { display: flex; gap: 6px; }
+.token-actions button { padding: 8px 10px; font-size: 12px; }
+.organization-row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 16px; align-items: center; padding: 22px 0; border-top: 1px solid var(--line); }
+.organization-id { font-family: Consolas, monospace; }
+.organization-editor { grid-column: 1/-1; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.5fr) auto auto; gap: 12px; align-items: end; padding: 20px; background: #f6f8f4; border-radius: 8px; }
+.organization-editor label { margin: 0 0 8px; }
+.organization-editor button { margin: 0; width: auto; }
+.organization-edit-hint { grid-column: 1/-1; margin: 0; }
+.organization-confirmation { grid-column: 1/-1; padding: 18px; background: #fff3ef; border-radius: 8px; }
+.organization-confirmation .danger { background: #a3332d; color: #fff; margin-right: 10px; }
+@media (max-width: 1200px) { .token-form { grid-template-columns: repeat(2,minmax(0,1fr)); } .issued-token { grid-template-columns: minmax(0,1fr) auto; } .issued-token > input { grid-column: 1; grid-row: 2; } .token-actions { grid-column: 2; grid-row: 2; } }
+@media (max-width: 620px) { .token-form, .organization-form, .organization-row, .issued-token { grid-template-columns: 1fr; } .token-actions, .issued-token > input { grid-column: auto; grid-row: auto; } .organization-editor { grid-template-columns: 1fr 1fr; padding: 14px; } .organization-editor > div { grid-column: 1/-1; } .organization-actions, .token-actions { flex-wrap: wrap; } }

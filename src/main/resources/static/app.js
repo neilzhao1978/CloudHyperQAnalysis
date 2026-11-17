@@ -3,40 +3,193 @@ const $ = id => document.getElementById(id);
 const t = I18n.t;
 I18n.apply();
 let token = '';
-let refreshTimer;
 let refreshing = false;
 let workspaceRevision = 0;
-let examPage = 0;
-let displayedExamPage = 0;
-let examPageCount = 1;
 let exams = [];
 let organizations = [];
+let issuedTokens = [];
 let deliveryOverview = null;
+let activePage = 'exams';
+const pageDefinitions = {
+  exams: ['navExams', 'examsDescription', 'workflow'],
+  upload: ['navUpload', 'uploadDescription', 'workflow'],
+  deliveries: ['navDeliveries', 'deliveriesDescription', 'workflow'],
+  organizations: ['manageOrganizations', 'organizationsDescription', 'administration'],
+  tokens: ['navTokens', 'tokensDescription', 'administration'],
+  session: ['navSession', 'sessionDescription', 'accountSection']
+};
+const pagination = Object.fromEntries(['exams', 'deliveries', 'organizations', 'tokens'].map(name =>
+  [name, { page: 0, displayedPage: 0, size: 20, displayedSize: 20, total: 0, pages: 1, busy: false, loaded: false }]));
 const retryingJobs = new Set();
 const retryMessages = new Map();
+let deliveryRevision = 0;
+const redeliveringExams = new Set();
+const redeliveryMessages = new Map();
+const requestedRedeliveries = new Set();
+
+function initializePagination() {
+  document.querySelectorAll('[data-pagination]').forEach((container, index) => {
+    const name = container.dataset.pagination;
+    container.setAttribute('role', 'navigation');
+    container.setAttribute('aria-label', t('paginationFor', { name: t(pageDefinitions[name][0]) }));
+    const summary = element('span', 'pagination-summary', '');
+    summary.setAttribute('role', 'status');
+    const tools = element('div', 'pagination-tools', '');
+    const label = element('label', 'page-size', '');
+    label.append(element('span', '', t('perPage')));
+    const size = document.createElement('select');
+    size.setAttribute('aria-label', t('perPage'));
+    [10, 20, 50].forEach(value => size.add(new Option(String(value), String(value))));
+    size.value = '20';
+    size.addEventListener('change', () => changePage(name, 0, Number(size.value)));
+    label.append(size);
+    const buttons = element('div', 'page-buttons', '');
+    for (const [action, key, text] of [['first', 'firstPage', '«'], ['previous', 'previousPage', '‹'],
+      ['numbers', '', ''], ['next', 'nextPage', '›'], ['last', 'lastPage', '»']]) {
+      if (action === 'numbers') { buttons.append(element('span', 'page-buttons page-numbers', '')); continue; }
+      const button = element('button', `secondary ${action === 'first' || action === 'last' ? 'page-edge' : ''}`, text);
+      button.type = 'button';
+      button.dataset.action = action;
+      button.setAttribute('aria-label', t(key));
+      button.title = t(key);
+      button.addEventListener('click', () => {
+        const state = pagination[name];
+        changePage(name, { first: 0, previous: state.page - 1, next: state.page + 1, last: state.pages - 1 }[action]);
+      });
+      if (index % 2 === 0) button.id = `${name}-${action}`;
+      buttons.append(button);
+    }
+    if (index % 2 === 0) summary.id = `${name}-page`;
+    tools.append(label, buttons);
+    container.append(summary, tools);
+  });
+  Object.keys(pagination).forEach(updatePagination);
+}
+
+function updatePagination(name) {
+  const state = pagination[name];
+  document.querySelectorAll(`[data-pagination="${name}"]`).forEach(container => {
+    container.querySelector('.pagination-summary').textContent = state.loaded
+      ? t(name === 'exams' ? 'examPage' : 'listPage', { page: state.displayedPage + 1, pages: state.pages, total: state.total })
+      : t('loadingList');
+    const size = container.querySelector('select');
+    size.value = String(state.size);
+    size.disabled = state.busy || !state.loaded;
+    container.querySelectorAll('[data-action]').forEach(button => {
+      const start = ['first', 'previous'].includes(button.dataset.action);
+      button.disabled = state.busy || !state.loaded || (start ? state.page === 0 : state.page >= state.pages - 1);
+    });
+    const numbers = container.querySelector('.page-numbers');
+    // Keep focused controls in place when the same page is refreshed.
+    const signature = `${state.displayedPage}/${state.pages}`;
+    if (numbers.dataset.signature === signature) {
+      numbers.querySelectorAll('button').forEach(button => { button.disabled = state.busy || !state.loaded; });
+      return;
+    }
+    numbers.dataset.signature = signature;
+    const first = Math.max(0, Math.min(state.displayedPage - 1, state.pages - 3));
+    numbers.replaceChildren(...Array.from({ length: Math.min(3, state.pages) }, (_, offset) => {
+      const page = first + offset;
+      const button = element('button', page === state.displayedPage ? 'secondary current' : 'quiet', String(page + 1));
+      button.type = 'button';
+      button.disabled = state.busy || !state.loaded;
+      button.setAttribute('aria-label', t('goToPage', { page: page + 1 }));
+      if (page === state.displayedPage) button.setAttribute('aria-current', 'page');
+      button.addEventListener('click', () => changePage(name, page));
+      return button;
+    }));
+  });
+}
+
+function changePage(name, page, size = pagination[name].size) {
+  const state = pagination[name];
+  if (state.busy || page < 0 || page >= state.pages) return;
+  state.page = page;
+  state.size = size;
+  if (name === 'exams') void refreshWorkspace();
+  else if (name === 'deliveries') void refreshDeliveries();
+  else if (name === 'organizations') renderOrganizations();
+  else renderTokens();
+}
+
+function localPage(name, entries) {
+  const state = pagination[name];
+  state.total = entries.length;
+  state.pages = Math.max(1, Math.ceil(state.total / state.size));
+  state.page = Math.min(state.page, state.pages - 1);
+  state.displayedPage = state.page;
+  state.displayedSize = state.size;
+  state.loaded = true;
+  updatePagination(name);
+  return entries.slice(state.page * state.size, (state.page + 1) * state.size);
+}
+
+async function refreshActivePage() {
+  if (!token) return;
+  try {
+    if (activePage === 'exams') await refreshWorkspace();
+    else if (activePage === 'deliveries') await refreshDeliveries();
+    else if (activePage === 'upload') await refreshExams();
+    else if (activePage === 'organizations') await refreshOrganizations();
+    else if (activePage === 'tokens') await refreshTokens();
+  } catch (error) { if (token) $('workspace-status').textContent = I18n.error(error.message); }
+}
+
+function showPage(focus = true) {
+  if (!token) return;
+  const route = location.hash.replace(/^#\/?/, '');
+  activePage = Object.hasOwn(pageDefinitions, route) ? route : 'exams';
+  if (location.hash !== `#/${activePage}`) history.replaceState(null, '', `#/${activePage}`);
+  const [heading, description, category] = pageDefinitions[activePage];
+  $('page-heading').textContent = t(heading);
+  $('page-description').textContent = t(description);
+  $('page-eyebrow').textContent = t(category);
+  $('workspace-status').textContent = '';
+  document.title = `${t(heading)} · HyperQ`;
+  document.querySelectorAll('[data-page]').forEach(page => { page.hidden = page.dataset.page !== activePage; });
+  document.querySelectorAll('[data-route]').forEach(link => {
+    if (link.dataset.route === activePage) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  });
+  if (focus) { $('page-heading').focus({ preventScroll: true }); window.scrollTo(0, 0); }
+}
+
+window.addEventListener('hashchange', () => {
+  showPage();
+  void refreshActivePage();
+});
+document.querySelector('.skip-link').addEventListener('click', event => {
+  event.preventDefault();
+  $('page-heading').focus();
+});
+initializePagination();
 
 async function api(path, options = {}) {
+  const requestToken = token;
   const headers = new Headers(options.headers || {});
-  if (token) headers.set('Authorization', `Bearer ${token}`);
+  if (requestToken) headers.set('Authorization', `Bearer ${requestToken}`);
   const response = await fetch(path, { ...options, headers, cache: 'no-store' });
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
-    if (response.status === 401 && token) reset(t('sessionExpired'));
+    if (response.status === 401 && requestToken && requestToken === token) reset(t('sessionExpired'));
     throw new Error(I18n.error(body.message || t('requestFailed', { status: response.status })));
   }
   return body;
 }
 
 function reset(message = '') {
-  clearInterval(refreshTimer);
   workspaceRevision++;
-  examPage = 0;
-  displayedExamPage = 0;
-  examPageCount = 1;
-  $('exams-page').textContent = '';
-  updateExamPagination();
+  deliveryRevision++;
+  refreshing = false;
+  for (const [name, state] of Object.entries(pagination)) {
+    Object.assign(state, { page: 0, displayedPage: 0, size: 20, displayedSize: 20, total: 0, pages: 1, busy: false, loaded: false });
+    updatePagination(name);
+  }
   retryingJobs.clear();
   retryMessages.clear();
+  redeliveringExams.clear();
+  redeliveryMessages.clear();
+  requestedRedeliveries.clear();
   token = '';
   $('token').value = '';
   $('issued-tokens').replaceChildren();
@@ -51,11 +204,22 @@ function reset(message = '') {
   $('exams').replaceChildren();
   $('deliveries').replaceChildren();
   $('delivery-summary').textContent = '';
+  ['delivery-enabled', 'delivery-waiting', 'delivery-retrying'].forEach(id => { $(id).textContent = '—'; });
+  ['exams', 'deliveries'].forEach(id => { $(id).setAttribute('aria-busy', 'false'); });
   deliveryOverview = null;
   $('file').value = '';
   updateUploadType();
   exams = [];
   organizations = [];
+  issuedTokens = [];
+  ['login-form', 'upload-form', 'issue-token-form', 'organization-form'].forEach(id => $(id).reset());
+  ['organization-search', 'token-search', 'token-user', 'token-expires'].forEach(id => { $(id).value = ''; });
+  ['workspace-status', 'upload-status', 'exams-status', 'token-status', 'expiry'].forEach(id => { $(id).textContent = ''; });
+  ['organization-create', 'token-create'].forEach(id => { $(id).open = false; });
+  document.title = t('title');
+  document.querySelector('.skip-link').hidden = true;
+  $('account').hidden = true;
+  $('account').textContent = '';
   $('exam-select').replaceChildren(new Option(t('matchAutomatically'), ''));
   $('upload-org').replaceChildren(new Option(t('selectOrganization'), ''));
   $('upload-org').disabled = false;
@@ -83,19 +247,21 @@ $('login-form').addEventListener('submit', async event => {
     $('login-panel').hidden = true;
     $('workspace').hidden = false;
     $('logout').hidden = false;
+    $('account').hidden = false;
+    document.querySelector('.skip-link').hidden = false;
+    showPage();
     updateUploadType();
     setDefaultExpiry();
-    await refreshOrganizations();
-    await refreshTokens();
-    await refreshWorkspace();
-    refreshTimer = setInterval(refreshWorkspace, 5000);
+    try { await refreshOrganizations(); }
+    catch (error) { if (token) $('workspace-status').textContent = I18n.error(error.message); }
+    await refreshActivePage();
   } catch (error) { $('login-error').textContent = I18n.error(error.message); }
   finally { $('login-button').disabled = false; }
 });
 
 $('logout').addEventListener('click', async () => {
   try { await api('/api/auth/logout', { method: 'POST' }); reset(); }
-  catch (error) { $('exams-status').textContent = t('signOutFailed', { message: I18n.error(error.message) }); }
+  catch (error) { $('workspace-status').textContent = t('signOutFailed', { message: I18n.error(error.message) }); }
 });
 $('copy-token').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(token); $('token-status').textContent = t('tokenCopied'); }
@@ -161,7 +327,9 @@ $('organization-form').addEventListener('submit', async event => {
 });
 
 function renderOrganizations() {
-  const nodes = organizations.map(org => {
+  const query = $('organization-search').value.trim().toLocaleLowerCase(I18n.locale);
+  const entries = organizations.filter(org => `${org.name} ${org.id}`.toLocaleLowerCase(I18n.locale).includes(query));
+  const nodes = localPage('organizations', entries).map(org => {
     const row = element('div', 'organization-row', '');
     const info = element('div', 'organization-info', '');
     info.append(element('strong', '', org.name), element('span', 'hint organization-id', t('organizationIdValue', { id: org.id })),
@@ -231,7 +399,7 @@ function renderOrganizations() {
     row.append(info, actions, editor, confirmation);
     return row;
   });
-  if (!nodes.length) nodes.push(element('p', 'empty', t('noOrganizations')));
+  if (!nodes.length) nodes.push(element('p', 'empty', t(query ? 'noMatches' : 'noOrganizations')));
   $('organizations').replaceChildren(...nodes);
 }
 
@@ -245,6 +413,8 @@ $('issue-token-form').addEventListener('submit', async event => {
     const creating = $('token-org').value === '__new__';
     const organization = creating ? { organizationName: $('token-org-name').value.trim() } : { orgId: $('token-org').value };
     const issued = await api('/api/tokens', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, expiresAt, ...organization }) });
+    pagination.tokens.page = 0;
+    $('token-search').value = '';
     $('issued-token-status').textContent = t('tokenCreated', { username });
     $('token-user').value = '';
     $('token-org-name').value = '';
@@ -262,44 +432,54 @@ async function refreshTokens() {
   try {
     const entries = await api('/api/tokens');
     if (activeToken !== token) return;
-    const nodes = entries.map(entry => {
-      const row = element('div', 'issued-token', '');
-      const info = element('div', 'issued-token-info', '');
-      const state = t(entry.revokedAt ? 'revoked' : new Date(entry.expiresAt) <= new Date() ? 'expired' : 'active');
-      info.append(element('strong', '', entry.username), element('span', 'hint', `${entry.organizationName || t('unassigned')} · ${state} · ${new Date(entry.expiresAt).toLocaleString(I18n.locale)}`));
-      const value = document.createElement('input');
-      value.type = 'password';
-      value.readOnly = true;
-      value.value = entry.token;
-      value.setAttribute('aria-label', t('tokenForUser', { username: entry.username }));
-      const actions = element('div', 'token-actions', '');
-      const show = element('button', 'quiet', t('show'));
-      show.type = 'button';
-      show.addEventListener('click', () => {
-        value.type = value.type === 'password' ? 'text' : 'password';
-        show.textContent = t(value.type === 'password' ? 'show' : 'hide');
-      });
-      const copy = element('button', 'secondary', t('copy'));
-      copy.type = 'button';
-      copy.addEventListener('click', async () => {
-        try { await navigator.clipboard.writeText(entry.token); $('issued-token-status').textContent = t('userTokenCopied', { username: entry.username }); }
-        catch { value.type = 'text'; value.select(); $('issued-token-status').textContent = t('copyTokenManually'); }
-      });
-      const revoke = element('button', 'quiet danger', t('revoke'));
-      revoke.type = 'button';
-      revoke.disabled = !!entry.revokedAt;
-      revoke.addEventListener('click', async () => {
-        try { await api(`/api/tokens/${entry.id}`, { method: 'DELETE' }); $('issued-token-status').textContent = t('userTokenRevoked', { username: entry.username }); await refreshTokens(); }
-        catch (error) { $('issued-token-status').textContent = I18n.error(error.message); }
-      });
-      actions.append(show, copy, revoke);
-      row.append(info, value, actions);
-      return row;
-    });
-    if (!nodes.length) nodes.push(element('p', 'empty', t('noTokens')));
-    $('issued-tokens').replaceChildren(...nodes);
-  } catch (error) { $('issued-token-status').textContent = I18n.error(error.message); }
+    issuedTokens = entries;
+    renderTokens();
+  } catch (error) { if (activeToken === token) $('issued-token-status').textContent = I18n.error(error.message); }
 }
+
+function renderTokens() {
+  const query = $('token-search').value.trim().toLocaleLowerCase(I18n.locale);
+  const entries = issuedTokens.filter(entry => `${entry.username} ${entry.organizationName || ''}`.toLocaleLowerCase(I18n.locale).includes(query));
+  const nodes = localPage('tokens', entries).map(entry => {
+    const row = element('div', 'issued-token', '');
+    const info = element('div', 'issued-token-info', '');
+    const state = t(entry.revokedAt ? 'revoked' : new Date(entry.expiresAt) <= new Date() ? 'expired' : 'active');
+    info.append(element('strong', '', entry.username), element('span', 'hint', `${entry.organizationName || t('unassigned')} · ${state} · ${new Date(entry.expiresAt).toLocaleString(I18n.locale)}`));
+    const value = document.createElement('input');
+    value.type = 'password';
+    value.readOnly = true;
+    value.value = entry.token;
+    value.setAttribute('aria-label', t('tokenForUser', { username: entry.username }));
+    const actions = element('div', 'token-actions', '');
+    const show = element('button', 'quiet', t('show'));
+    show.type = 'button';
+    show.addEventListener('click', () => {
+      value.type = value.type === 'password' ? 'text' : 'password';
+      show.textContent = t(value.type === 'password' ? 'show' : 'hide');
+    });
+    const copy = element('button', 'secondary', t('copy'));
+    copy.type = 'button';
+    copy.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(entry.token); $('issued-token-status').textContent = t('userTokenCopied', { username: entry.username }); }
+      catch { value.type = 'text'; value.select(); $('issued-token-status').textContent = t('copyTokenManually'); }
+    });
+    const revoke = element('button', 'quiet danger', t('revoke'));
+    revoke.type = 'button';
+    revoke.disabled = !!entry.revokedAt;
+    revoke.addEventListener('click', async () => {
+      try { await api(`/api/tokens/${entry.id}`, { method: 'DELETE' }); $('issued-token-status').textContent = t('userTokenRevoked', { username: entry.username }); await refreshTokens(); }
+      catch (error) { $('issued-token-status').textContent = I18n.error(error.message); }
+    });
+    actions.append(show, copy, revoke);
+    row.append(info, value, actions);
+    return row;
+  });
+  if (!nodes.length) nodes.push(element('p', 'empty', t(query ? 'noMatches' : 'noTokens')));
+  $('issued-tokens').replaceChildren(...nodes);
+}
+
+$('organization-search').addEventListener('input', () => { pagination.organizations.page = 0; renderOrganizations(); });
+$('token-search').addEventListener('input', () => { pagination.tokens.page = 0; renderTokens(); });
 
 $('upload-form').addEventListener('submit', async event => {
   event.preventDefault();
@@ -333,20 +513,6 @@ $('upload-form').addEventListener('submit', async event => {
   finally { $('upload-button').disabled = false; }
 });
 $('refresh').addEventListener('click', refreshWorkspace);
-$('exams-previous').addEventListener('click', () => changeExamPage(-1));
-$('exams-next').addEventListener('click', () => changeExamPage(1));
-
-function updateExamPagination() {
-  $('exams-previous').disabled = refreshing || examPage === 0;
-  $('exams-next').disabled = refreshing || examPage >= examPageCount - 1;
-}
-
-function changeExamPage(direction) {
-  if (refreshing || examPage + direction < 0 || examPage + direction >= examPageCount) return;
-  examPage += direction;
-  $('exams-status').textContent = t('loadingExams');
-  void refreshWorkspace();
-}
 $('refresh-deliveries').addEventListener('click', refreshDeliveries);
 
 function updateUploadType() {
@@ -517,10 +683,12 @@ function renderExam(view) {
   info.append(element('div', 'job-name', `${patient}${age}${gender ? ` · ${gender}` : ''}`),
     element('div', 'job-meta', `${organization} · ${time}`));
   const type = exam.type ? I18n.type(exam.type) : t('waitingXml');
-  const state = exam.completedAt ? t('examFinished') : view.recordings.some(recording => recording.job.status === 'SUCCEEDED')
-    ? t('waitingSourcePdf') : t(exam.type ? 'examProcessing' : 'waitingXml');
+  const failed = view.recordings.some(recording => recording.job.status === 'FAILED');
+  const state = exam.completedAt ? t('examFinished') : failed ? t('examFailed')
+    : view.recordings.some(recording => recording.job.status === 'SUCCEEDED')
+      ? t('waitingSourcePdf') : t(exam.type ? 'examProcessing' : 'waitingXml');
   const badges = element('div', 'exam-badges', '');
-  badges.append(element('span', 'pill', type), element('span', 'pill', state));
+  badges.append(element('span', 'pill', type), element('span', `pill ${exam.completedAt ? 'complete' : failed ? 'attention' : ''}`, state));
   header.append(info, badges);
   card.append(header);
   if (view.delivery) card.append(element('p', 'hint delivery-hint', t('deliveryLine', {
@@ -551,6 +719,8 @@ function deliveryDetails(state) {
 
 function renderDelivery(record) {
   const row = element('div', 'delivery', '');
+  const deliveryId = record.delivery.deliveryId;
+  row.dataset.deliveryId = deliveryId || '';
   const info = element('div', '', '');
   const patient = record.patientName || t('examId', { id: record.examId.slice(0, 8) });
   const type = record.type ? I18n.type(record.type) : t('recording');
@@ -558,59 +728,153 @@ function renderDelivery(record) {
   info.append(element('div', 'job-name', `${patient} · ${type}`),
     element('div', 'job-meta', `${record.recordingStem || record.examId} · ${organization}`),
     element('div', 'job-meta', deliveryDetails(record.delivery)));
-  row.append(info, element('span', `job-state ${record.delivery.status}`, t(`delivery${record.delivery.status}`)));
+  const message = redeliveryMessages.get(deliveryId);
+  if (message) {
+    const feedback = element('p', `delivery-feedback ${message.error ? 'error' : 'hint'}`, message.text);
+    feedback.setAttribute('role', 'status');
+    info.append(feedback);
+  }
+  const actions = element('div', 'delivery-actions', '');
+  actions.append(element('span', `job-state ${record.delivery.status}`, t(`delivery${record.delivery.status}`)));
+  if (record.delivery.status === 'DELIVERED' && deliveryId) {
+    const requested = record.redeliveryRequestedAt || requestedRedeliveries.has(deliveryId);
+    const pending = redeliveringExams.has(record.examId);
+    const button = element('button', 'secondary redeliver-exam', t(requested ? 'redeliveryRequested' : pending ? 'queuingRedelivery' : 'redeliverExam'));
+    button.type = 'button';
+    button.disabled = !!requested || pending || !record.canRedeliver;
+    if (!requested && !pending && !record.canRedeliver) button.title = t('redeliveryAlreadyQueued');
+    button.addEventListener('click', () => redeliverExam(record));
+    actions.append(button);
+  }
+  row.append(info, actions);
   return row;
 }
 
-async function refreshDeliveries() {
-  if (!token) return;
+function renderDeliveryRows() {
+  if (!deliveryOverview) return;
+  const nodes = deliveryOverview.items.map(renderDelivery);
+  if (!nodes.length) nodes.push(element('p', 'empty', t('noDeliveries')));
+  $('deliveries').replaceChildren(...nodes);
+}
+
+async function redeliverExam(record) {
+  const id = record.delivery.deliveryId;
+  if (!token || !record.canRedeliver || record.redeliveryRequestedAt || requestedRedeliveries.has(id) || redeliveringExams.has(record.examId)) return;
   const activeToken = token;
+  redeliveringExams.add(record.examId);
+  redeliveryMessages.delete(id);
+  renderDeliveryRows();
   try {
-    const overview = await api('/api/deliveries');
+    await api(`/api/deliveries/${encodeURIComponent(id)}/redeliver`, { method: 'POST' });
     if (activeToken !== token) return;
+    deliveryRevision++;
+    requestedRedeliveries.add(id);
+    redeliveryMessages.set(id, { text: t('redeliverySaved'), error: false });
+    deliveryOverview?.items.filter(item => item.examId === record.examId).forEach(item => { item.canRedeliver = false; });
+    // One refresh follows this explicit action. An older request refreshes again when it finishes.
+    if (!pagination.deliveries.busy) void refreshDeliveries();
+  } catch (error) {
+    if (activeToken === token) redeliveryMessages.set(id, { text: I18n.error(error.message), error: true });
+  } finally {
+    if (activeToken === token) {
+      redeliveringExams.delete(record.examId);
+      renderDeliveryRows();
+    }
+  }
+}
+
+async function refreshDeliveries() {
+  const state = pagination.deliveries;
+  if (!token || state.busy) return;
+  const activeToken = token;
+  const revision = deliveryRevision;
+  state.busy = true;
+  updatePagination('deliveries');
+  $('deliveries').setAttribute('aria-busy', 'true');
+  let reloadPage = false;
+  try {
+    const overview = await api(`/api/deliveries/history?page=${state.page}&size=${state.size}`);
+    if (activeToken !== token) return;
+    if (revision !== deliveryRevision) { reloadPage = true; return; }
     deliveryOverview = overview;
+    state.total = overview.total;
+    state.pages = Math.max(1, Math.ceil(state.total / overview.pageSize));
+    if (state.page >= state.pages) {
+      state.page = state.pages - 1;
+      reloadPage = true;
+      return;
+    }
+    state.displayedPage = state.page;
+    state.displayedSize = state.size;
+    state.loaded = true;
+    $('delivery-enabled').textContent = t(overview.enabled ? 'enabled' : 'disabled');
+    $('delivery-waiting').textContent = overview.waiting.toLocaleString(I18n.locale);
+    $('delivery-retrying').textContent = overview.retrying.toLocaleString(I18n.locale);
     $('delivery-summary').textContent = overview.enabled
       ? t('deliveryEnabledSummary', { endpoint: overview.endpoint, waiting: overview.waiting, retrying: overview.retrying })
       : t('deliveryDisabledSummary', { waiting: overview.waiting });
-    const nodes = overview.recent.map(renderDelivery);
-    if (!nodes.length) nodes.push(element('p', 'empty', t('noDeliveries')));
-    $('deliveries').replaceChildren(...nodes);
-  } catch (error) { $('delivery-summary').textContent = I18n.error(error.message); }
+    renderDeliveryRows();
+  } catch (error) {
+    if (activeToken === token) {
+      if (revision !== deliveryRevision) { reloadPage = true; return; }
+      state.page = state.displayedPage;
+      state.size = state.displayedSize;
+      $('delivery-summary').textContent = I18n.error(error.message);
+    }
+  } finally {
+    if (activeToken === token) {
+      state.busy = false;
+      $('deliveries').setAttribute('aria-busy', 'false');
+      updatePagination('deliveries');
+      if (reloadPage) void refreshDeliveries();
+    }
+  }
 }
 
 async function refreshWorkspace() {
   if (!token || refreshing) return;
   refreshing = true;
-  updateExamPagination();
+  const state = pagination.exams;
+  state.busy = true;
+  updatePagination('exams');
+  $('exams').setAttribute('aria-busy', 'true');
   const activeToken = token;
   const revision = workspaceRevision;
   let reloadPage = false;
   try {
-    await refreshExams();
-    await refreshDeliveries();
-    const recent = await api(`/api/exams/history?page=${examPage}`);
-    if (activeToken !== token || revision !== workspaceRevision) return;
-    examPageCount = Math.max(1, Math.ceil(recent.total / recent.pageSize));
-    if (examPage >= examPageCount) {
-      examPage = examPageCount - 1;
+    const recent = await api(`/api/exams/history?page=${state.page}&size=${state.size}`);
+    if (activeToken !== token) return;
+    if (revision !== workspaceRevision) {
       reloadPage = true;
       return;
     }
-    displayedExamPage = examPage;
-    $('exams-page').textContent = t('examPage', { page: examPage + 1, pages: examPageCount, total: recent.total });
+    state.total = recent.total;
+    state.pages = Math.max(1, Math.ceil(recent.total / recent.pageSize));
+    if (state.page >= state.pages) {
+      state.page = state.pages - 1;
+      reloadPage = true;
+      return;
+    }
+    state.displayedPage = state.page;
+    state.displayedSize = state.size;
+    state.loaded = true;
     $('exams-status').textContent = t('recentHint');
     const nodes = recent.items.map(renderExam);
     if (!nodes.length) nodes.push(element('p', 'empty', t('noExams')));
     $('exams').replaceChildren(...nodes);
   } catch (error) {
     if (activeToken === token && revision === workspaceRevision) {
-      examPage = displayedExamPage;
+      state.page = state.displayedPage;
+      state.size = state.displayedSize;
       $('exams-status').textContent = I18n.error(error.message);
     }
-  }
-  finally {
-    refreshing = false;
-    updateExamPagination();
-    if (reloadPage) void refreshWorkspace();
+  } finally {
+    if (activeToken === token) {
+      refreshing = false;
+      state.busy = false;
+      $('exams').setAttribute('aria-busy', 'false');
+      updatePagination('exams');
+      if (reloadPage) void refreshWorkspace();
+    }
   }
 }

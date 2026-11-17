@@ -13,12 +13,12 @@ public class ExamQueueRepository {
 
     public ExamQueueRepository(JdbcTemplate db) { this.db = db; }
 
-    // Called only on artifact completion, in the same transaction that publishes those artifacts.
+    // Called on artifact completion or an explicit administrator redelivery request, in the caller's transaction.
     // Periodic scanning would put already-consumed exams back into the queue without a new upload.
     @Transactional(propagation = Propagation.MANDATORY)
-    public void enqueueIfReady(String examId) {
+    public boolean enqueueIfReady(String examId) {
         String type = db.queryForObject("SELECT type FROM exam WHERE id = ? FOR UPDATE", String.class, examId);
-        if (!"Rest".equals(type) && !"Stress".equals(type)) return;
+        if (!"Rest".equals(type) && !"Stress".equals(type)) return false;
         boolean ready = db.queryForObject("""
                 SELECT COUNT(*) FROM exam e WHERE e.id = ?
                   AND (SELECT COUNT(*) FROM analysis_job j WHERE j.exam_id = e.id) = 1
@@ -42,7 +42,7 @@ public class ExamQueueRepository {
                   AND NOT EXISTS (SELECT 1 FROM uploaded_pdf p WHERE p.exam_id = e.id
                       AND p.status NOT IN ('STORED', 'DISCARDED'))
                 """, Integer.class, examId) == 1;
-        if (!ready) return;
+        if (!ready) return false;
         db.update("UPDATE exam SET completed_at = COALESCE(completed_at, ?) WHERE id = ?", Timestamp.from(Instant.now()), examId);
         // Lock an existing row so an external consumer cannot delete it between checking and updating.
         if (db.queryForList("SELECT exam_id FROM exam_queue WHERE exam_id = ? FOR UPDATE", String.class, examId).isEmpty()) {
@@ -51,5 +51,6 @@ public class ExamQueueRepository {
         } else {
             db.update("UPDATE exam_queue SET type = ? WHERE exam_id = ?", type, examId);
         }
+        return true;
     }
 }

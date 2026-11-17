@@ -87,7 +87,7 @@ Token issuance returns `201` with the issued token in the `token` field. Login r
 | --- | --- | --- | --- |
 | GET | `/api/exams` | Admin/API | List up to 100 exams visible to the caller. |
 | GET | `/api/exams/recent` | Admin/API | Get the latest 20 visible exams by exam time, including authorized recordings, artifact metadata, and delivery state. |
-| GET | `/api/exams/history?page=0` | Admin/API | Get exam history with zero-based pagination and 20 exams per page. |
+| GET | `/api/exams/history?page=0&size=20` | Admin/API | Get exam history with zero-based pagination; size defaults to 20 and accepts 1–100. |
 
 History returns:
 
@@ -95,7 +95,7 @@ History returns:
 {"items":[],"page":0,"pageSize":20,"total":0}
 ```
 
-Each history/recent item contains `exam`, `recordings`, and `delivery`. Negative pages are rejected; pages beyond the end return an empty `items` array.
+Each history/recent item contains `exam`, `recordings`, and `delivery`. Negative pages and sizes outside 1–100 are rejected; pages beyond the end return an empty `items` array. Pagination preserves the existing organization and uploader authorization rules.
 
 ### Analysis jobs and artifacts
 
@@ -148,8 +148,14 @@ PDFs can arrive before or after XMLs. Type is determined by the exact matching X
 | Method | Endpoint | Access | Purpose |
 | --- | --- | --- | --- |
 | GET | `/api/deliveries` | Admin | Return delivery enablement, the endpoint without credentials/query string, waiting/retrying counts, and the latest 20 notifications. |
+| GET | `/api/deliveries/history?page=0&size=20` | Admin | Browse all notifications, including unattempted queued entries and past delivery attempts. Size defaults to 20 and accepts 1–100. |
+| POST | `/api/deliveries/{deliveryId}/redeliver` | Admin | Persist a manual redelivery request and queue the completed exam again. No body required. |
 
 The response contains `enabled`, `endpoint`, `waiting`, `retrying`, and `recent`.
+
+The history response contains the same service summary with `items`, `page`, `pageSize`, and `total` instead of `recent`. Waiting/retrying counts cover the whole queue. Entries are sorted by activity time descending, then notification ID (exam ID for unattempted entries), with attempted notifications first for ties. A new notification for an exam can appear alongside its previous delivery history. Negative pages and sizes outside 1–100 return `400`; pages past the end have empty `items`. This endpoint remains administrator-only. Each history/recent entry also has `redeliveryRequestedAt` (null until requested) and `canRedeliver` (delivered, no previous request for that delivery, and no current notification for the exam). Readiness of all current artifacts is checked transactionally when requesting redelivery.
+
+Redelivery returns HTTP `202` with `{id, previousDeliveryId, examId, queuedAt, requestedAt, requestedBy}`. It inserts an audit row in `exam_redelivery_request` and a queue row atomically. The worker later creates a new `exam_delivery` row and sends the exam's current stored files under a new delivery ID. The original delivery history is preserved. Repeating the same original delivery ID returns the same request, even after completion, without another send; to send again after success, use the new delivered row's ID. Requests for unknown IDs return `404`; non-delivered notifications, exams already queued/in progress, or incomplete current artifacts return `409`. Authentication is required (`401`), and API tokens cannot request redelivery (`403`). A disabled delivery endpoint does not prevent saving a request: it stays queued. This endpoint never sends to the receiver synchronously.
 
 ## Upload Agent local APIs
 

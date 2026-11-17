@@ -125,10 +125,11 @@ public class JobService {
     }
 
     @Transactional(readOnly = true)
-    public ExamPage examHistory(Identity user, int page) {
+    public ExamPage examHistory(Identity user, int page, int size) {
         if (page < 0) throw new ApiException(HttpStatus.BAD_REQUEST, "Exam page must be zero or greater.");
-        var items = examViews(jobs.examPage(user.username(), user.orgId(), user.admin(), page), user);
-        return new ExamPage(items, page, JobRepository.EXAM_PAGE_SIZE,
+        if (size < 1 || size > 100) throw new ApiException(HttpStatus.BAD_REQUEST, "Page size must be between 1 and 100.");
+        var items = examViews(jobs.examPage(user.username(), user.orgId(), user.admin(), page, size), user);
+        return new ExamPage(items, page, size,
                 jobs.examCount(user.username(), user.orgId(), user.admin()));
     }
 

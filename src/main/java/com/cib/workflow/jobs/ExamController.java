@@ -27,7 +27,8 @@ public class ExamController {
 
     @GetMapping("/history")
     public JobService.ExamPage history(@AuthenticationPrincipal AuthService.Identity user,
-                                      @RequestParam(defaultValue = "0") int page) {
-        return jobs.examHistory(user, page);
+                                      @RequestParam(defaultValue = "0") int page,
+                                      @RequestParam(defaultValue = "20") int size) {
+        return jobs.examHistory(user, page, size);
     }
 }

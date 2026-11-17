@@ -121,10 +121,13 @@ public class JobRepository {
     // Admins can monitor every exam, as in the delivery overview. Recording and
     // artifact reads still use the uploader's authorization below.
     public List<Exam> examPage(String username, String orgId, boolean admin, int page) {
+        return examPage(username, orgId, admin, page, EXAM_PAGE_SIZE);
+    }
+    public List<Exam> examPage(String username, String orgId, boolean admin, int page, int size) {
         return db.query("SELECT e.* FROM exam e WHERE (? OR " + EXAM_OWNER + ") AND " + ORG_SCOPE
                 + " AND " + CURRENT_EXAM + " ORDER BY e.exam_time DESC, e.created_at DESC, e.id DESC LIMIT ? OFFSET ?",
-                this::mapExam, admin, username, username, username, admin, orgId, orgId, EXAM_PAGE_SIZE,
-                (long) page * EXAM_PAGE_SIZE);
+                this::mapExam, admin, username, username, username, admin, orgId, orgId, size,
+                (long) page * size);
     }
     public long examCount(String username, String orgId, boolean admin) {
         return db.queryForObject("SELECT COUNT(*) FROM exam e WHERE (? OR " + EXAM_OWNER + ") AND " + ORG_SCOPE

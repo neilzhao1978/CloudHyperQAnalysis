@@ -4,9 +4,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -21,6 +19,13 @@ public class ExamDeliveryRepository {
     // Joins each queue entry to the delivery row for that exact notification, if one exists.
     private static final String CURRENT = "FROM exam_queue q LEFT JOIN exam_delivery d "
             + "ON d.exam_id = q.exam_id AND d.queued_at = q.entered_at ";
+    // One row per attempted notification or queued notification awaiting its first attempt.
+    private static final String HISTORY = "SELECT d.id AS delivery_id, d.exam_id, d.queued_at, "
+            + "COALESCE(d.last_attempt_at, d.queued_at) AS activity_at, d.id AS sort_id, 1 AS attempted "
+            + "FROM exam_delivery d UNION ALL "
+            + "SELECT NULL AS delivery_id, q.exam_id, q.entered_at AS queued_at, q.entered_at AS activity_at, "
+            + "q.exam_id AS sort_id, 0 AS attempted FROM exam_queue q WHERE NOT EXISTS "
+            + "(SELECT 1 FROM exam_delivery d WHERE d.exam_id = q.exam_id AND d.queued_at = q.entered_at)";
     private final JdbcTemplate db;
 
     public ExamDeliveryRepository(JdbcTemplate db) { this.db = db; }
@@ -123,23 +128,28 @@ public class ExamDeliveryRepository {
 
     // Latest delivery activity, including queued notifications that have not been attempted yet.
     public List<DeliveryRecord> recent(int limit) {
-        var records = new ArrayList<DeliveryRecord>();
-        db.query("SELECT d.*, e.patient_name, e.recording_stem, e.type, e.org_id, "
-                        + "CASE WHEN q.exam_id IS NULL THEN 0 ELSE 1 END AS queued FROM exam_delivery d "
-                        + "JOIN exam e ON e.id = d.exam_id "
-                        + "LEFT JOIN exam_queue q ON q.exam_id = d.exam_id AND q.entered_at = d.queued_at "
-                        + "ORDER BY COALESCE(d.last_attempt_at, d.queued_at) DESC, d.id DESC LIMIT ?",
-                (ResultSet rs) -> { records.add(record(rs, state(mapDelivery(rs, 0), rs.getInt("queued") == 1))); }, limit);
-        db.query("SELECT q.entered_at, q.exam_id, e.patient_name, e.recording_stem, e.type, e.org_id "
-                        + "FROM exam_queue q JOIN exam e ON e.id = q.exam_id WHERE NOT EXISTS (SELECT 1 FROM exam_delivery d "
-                        + "WHERE d.exam_id = q.exam_id AND d.queued_at = q.entered_at) ORDER BY q.entered_at DESC LIMIT ?",
-                (ResultSet rs) -> { records.add(record(rs, waiting(rs.getTimestamp("entered_at").toInstant()))); }, limit);
-        return records.stream().sorted(Comparator.comparing(DeliveryRecord::activityAt).reversed()).limit(limit).toList();
+        return page(0, limit);
     }
 
-    private DeliveryRecord record(ResultSet rs, DeliveryState state) throws SQLException {
-        return new DeliveryRecord(rs.getString("exam_id"), rs.getString("patient_name"), rs.getString("recording_stem"),
-                rs.getString("type"), rs.getString("org_id"), state);
+    public List<DeliveryRecord> page(int page, int size) {
+        return db.query("SELECT d.*, n.exam_id AS notification_exam_id, n.queued_at AS notification_queued_at, "
+                        + "e.patient_name, e.recording_stem, e.type, e.org_id, r.requested_at AS redelivery_requested_at, "
+                        + "CASE WHEN d.status = 'DELIVERED' AND r.id IS NULL AND NOT EXISTS "
+                        + "(SELECT 1 FROM exam_queue active WHERE active.exam_id = n.exam_id) THEN 1 ELSE 0 END AS can_redeliver, "
+                        + "CASE WHEN q.exam_id IS NULL THEN 0 ELSE 1 END AS queued FROM (" + HISTORY + ") n "
+                        + "JOIN exam e ON e.id = n.exam_id LEFT JOIN exam_delivery d ON d.id = n.delivery_id "
+                        + "LEFT JOIN exam_redelivery_request r ON r.previous_delivery_id = d.id "
+                        + "LEFT JOIN exam_queue q ON q.exam_id = n.exam_id AND q.entered_at = n.queued_at "
+                        + "ORDER BY n.activity_at DESC, n.sort_id DESC, n.attempted DESC LIMIT ? OFFSET ?",
+                (rs, row) -> new DeliveryRecord(rs.getString("notification_exam_id"), rs.getString("patient_name"),
+                        rs.getString("recording_stem"), rs.getString("type"), rs.getString("org_id"),
+                        rs.getString("id") == null ? waiting(rs.getTimestamp("notification_queued_at").toInstant())
+                                : state(mapDelivery(rs, row), rs.getInt("queued") == 1),
+                        instant(rs, "redelivery_requested_at"), rs.getInt("can_redeliver") == 1), size, (long) page * size);
+    }
+
+    public long countHistory() {
+        return db.queryForObject("SELECT COUNT(*) FROM (" + HISTORY + ") notifications", Long.class);
     }
 
     private static DeliveryState waiting(Instant queuedAt) {
@@ -205,9 +215,5 @@ public class ExamDeliveryRepository {
                                 Instant lastAttemptAt, Instant nextAttemptAt, Instant deliveredAt, Integer httpStatus,
                                 String errorMessage) { }
     public record DeliveryRecord(String examId, String patientName, String recordingStem, String type, String orgId,
-                                 DeliveryState delivery) {
-        Instant activityAt() {
-            return delivery.lastAttemptAt() != null ? delivery.lastAttemptAt() : delivery.queuedAt();
-        }
-    }
+                                 DeliveryState delivery, Instant redeliveryRequestedAt, boolean canRedeliver) { }
 }

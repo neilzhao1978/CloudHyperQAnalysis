@@ -86,6 +86,7 @@ class WorkflowIntegrationTest {
         // Each test starts with an independent login budget, just like its database fixtures.
         ((java.util.Deque<?>) org.springframework.test.util.ReflectionTestUtils.getField(auth, "attempts")).clear();
         db.update("DELETE FROM exam_queue");
+        db.update("DELETE FROM exam_redelivery_request");
         db.update("DELETE FROM exam_delivery");
         db.update("DELETE FROM artifact_cleanup");
         db.update("DELETE FROM exam_artifact");
@@ -571,6 +572,83 @@ class WorkflowIntegrationTest {
         }
         http.perform(get("/api/exams/history").param("page", "-1").header("Authorization", "Bearer " + token))
                 .andExpect(status().isBadRequest());
+        http.perform(get("/api/exams/history").param("page", "2").param("size", "10")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.pageSize").value(10))
+                .andExpect(jsonPath("$.total").value(25)).andExpect(jsonPath("$.items.length()").value(5))
+                .andExpect(jsonPath("$.items[0].exam.id").value(ids.get(4)));
+        for (String size : List.of("0", "-1", "101", "2147483647")) {
+            http.perform(get("/api/exams/history").param("size", size).header("Authorization", "Bearer " + token))
+                    .andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test void deliveryHistoryPagesAllNotificationsWithStableTiesAndAdminAuthorization() throws Exception {
+        String admin = login();
+        String apiToken = issue("tester");
+        var queued = java.sql.Timestamp.from(Instant.parse("2026-11-01T10:00:00Z"));
+        // Deliberately tie activity times across all statuses and both sides of the history union.
+        for (int index = 0; index < 26; index++) {
+            String examId = "delivery-exam-" + String.format("%02d", index);
+            db.update("INSERT INTO exam(id,username,org_id,patient_name,type,created_at) VALUES (?,'tester',?,'Demo Patient','Rest',CURRENT_TIMESTAMP)",
+                    examId, ORG_ID);
+            if (index % 5 != 0) {
+                String state = switch (index % 5) { case 1 -> "DELIVERED"; case 2 -> "RETRY"; default -> "SENDING"; };
+                db.update("INSERT INTO exam_delivery(id,exam_id,queued_at,status,attempt_count,last_attempt_at) VALUES (?,?,?,?,1,?)",
+                        "notification-" + String.format("%02d", index), examId, queued, state, queued);
+            }
+            if (index % 5 == 0 || index % 5 == 2 || index % 5 == 3) {
+                db.update("INSERT INTO exam_queue(exam_id,type,entered_at) VALUES (?,'Rest',?)", examId, queued);
+            }
+        }
+        // A new notification for a previously delivered exam must appear alongside its old history.
+        db.update("INSERT INTO exam_queue(exam_id,type,entered_at) VALUES ('delivery-exam-01','Rest',?)",
+                java.sql.Timestamp.from(queued.toInstant().plusSeconds(1)));
+        List<String> notificationKeys = new ArrayList<>();
+        List<String> statuses = new ArrayList<>();
+        for (int page = 0; page < 3; page++) {
+            String body = http.perform(get("/api/deliveries/history").param("page", String.valueOf(page)).param("size", "10")
+                            .header("Authorization", "Bearer " + admin))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(27))
+                    .andExpect(jsonPath("$.page").value(page)).andExpect(jsonPath("$.pageSize").value(10))
+                    .andExpect(jsonPath("$.waiting").value(12)).andExpect(jsonPath("$.retrying").value(5))
+                    .andExpect(jsonPath("$.items.length()").value(page == 2 ? 7 : 10))
+                    .andReturn().getResponse().getContentAsString();
+            List<Map<String, Object>> items = JsonPath.read(body, "$.items");
+            for (var item : items) {
+                @SuppressWarnings("unchecked") var state = (Map<String, Object>) item.get("delivery");
+                notificationKeys.add(item.get("examId") + "/" + state.get("queuedAt"));
+                statuses.add((String) state.get("status"));
+            }
+            String repeated = http.perform(get("/api/deliveries/history").param("page", String.valueOf(page)).param("size", "10")
+                            .header("Authorization", "Bearer " + admin))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            assertThat(JsonPath.<List<Object>>read(repeated, "$.items")).isEqualTo(items);
+        }
+        assertThat(notificationKeys).hasSize(27).doesNotHaveDuplicates();
+        assertThat(statuses).containsOnly("WAITING", "SENDING", "RETRY", "DELIVERED", "WITHDRAWN");
+        assertThat(statuses.stream().filter("WAITING"::equals).count()).isEqualTo(7);
+        assertThat(statuses.stream().filter("WITHDRAWN"::equals).count()).isEqualTo(5);
+        String first = http.perform(get("/api/deliveries/history").header("Authorization", "Bearer " + admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(20))
+                .andExpect(jsonPath("$.items[0].examId").value("delivery-exam-01"))
+                .andExpect(jsonPath("$.items[0].delivery.status").value("WAITING"))
+                .andReturn().getResponse().getContentAsString();
+        String overview = http.perform(get("/api/deliveries").header("Authorization", "Bearer " + admin))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<List<Object>>read(overview, "$.recent")).isEqualTo(JsonPath.read(first, "$.items"));
+        for (String page : List.of("3", "2147483647")) {
+            http.perform(get("/api/deliveries/history").param("page", page).header("Authorization", "Bearer " + admin))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(0));
+        }
+        http.perform(get("/api/deliveries/history").param("page", "-1").header("Authorization", "Bearer " + admin))
+                .andExpect(status().isBadRequest());
+        for (String size : List.of("0", "101")) {
+            http.perform(get("/api/deliveries/history").param("size", size).header("Authorization", "Bearer " + admin))
+                    .andExpect(status().isBadRequest());
+        }
+        http.perform(get("/api/deliveries/history").header("Authorization", "Bearer " + apiToken)).andExpect(status().isForbidden());
+        http.perform(get("/api/deliveries/history")).andExpect(status().isUnauthorized());
     }
 
     @Test void adminExamOverviewIncludesDeliveredExamsFromAllUploadersWithoutPrivateFileAccess() throws Exception {
@@ -1774,6 +1852,139 @@ class WorkflowIntegrationTest {
         db.update("UPDATE uploaded_pdf SET retry_at = NULL WHERE id = ?", pdfId);
         pdfs.processReady();
         assertThat(queueType(examId)).isEqualTo("Rest");
+    }
+
+    @Test void redeliveryPersistsRequestAndDeliversAgainWithIndependentHistory() throws Exception {
+        String token = issue("tester");
+        String admin = login();
+        String exam = finishedExam(token);
+        assertThat(delivery.deliverDue()).isEqualTo(1);
+        var original = deliveryRow(exam);
+        String path = "/api/deliveries/" + original.get("id") + "/redeliver";
+        http.perform(post(path)).andExpect(status().isUnauthorized());
+        http.perform(post(path).header("Authorization", "Bearer " + token)).andExpect(status().isForbidden());
+        String request = http.perform(post(path).header("Authorization", "Bearer " + admin))
+                .andExpect(status().isAccepted()).andExpect(jsonPath("$.examId").value(exam))
+                .andExpect(jsonPath("$.previousDeliveryId").value(original.get("id")))
+                .andExpect(jsonPath("$.requestedBy").value("tester"))
+                .andReturn().getResponse().getContentAsString();
+        String requestId = JsonPath.read(request, "$.id");
+        var saved = db.queryForMap("SELECT * FROM exam_redelivery_request WHERE id = ?", requestId);
+        assertThat(saved.get("requested_by")).isEqualTo("tester");
+        assertThat(saved.get("queued_at")).isEqualTo(db.queryForObject(
+                "SELECT entered_at FROM exam_queue WHERE exam_id = ?", java.sql.Timestamp.class, exam));
+        assertThat(deliveryRow(exam)).isEqualTo(original);
+        assertThat(receiver.requests).hasSize(1); // The HTTP action only queues; the worker sends later.
+        http.perform(get("/api/deliveries/history").header("Authorization", "Bearer " + admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(2))
+                .andExpect(jsonPath("$.waiting").value(1))
+                .andExpect(jsonPath("$.items[1].delivery.status").value("DELIVERED"))
+                .andExpect(jsonPath("$.items[1].canRedeliver").value(false))
+                .andExpect(jsonPath("$.items[1].redeliveryRequestedAt").isNotEmpty());
+        http.perform(post(path).header("Authorization", "Bearer " + admin))
+                .andExpect(status().isAccepted()).andExpect(jsonPath("$.id").value(requestId));
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM exam_redelivery_request", Integer.class)).isEqualTo(1);
+        assertThat(delivery.deliverDue()).isEqualTo(1);
+        assertThat(queueType(exam)).isNull();
+        var next = deliveryRow(exam);
+        assertThat(next.get("id")).isNotEqualTo(original.get("id"));
+        assertThat(next.get("attempt_count")).isEqualTo(1);
+        assertThat(receiver.requests).hasSize(2);
+        assertThat(JsonPath.<String>read(receiver.requests.get(1).body(), "$.deliveryId")).isEqualTo(next.get("id"));
+        // A replay after completion cannot trigger a third send; use the newly delivered row for that.
+        http.perform(post(path).header("Authorization", "Bearer " + admin))
+                .andExpect(status().isAccepted()).andExpect(jsonPath("$.id").value(requestId));
+        assertThat(delivery.deliverDue()).isZero();
+        http.perform(post("/api/deliveries/" + next.get("id") + "/redeliver").header("Authorization", "Bearer " + admin))
+                .andExpect(status().isAccepted());
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM exam_redelivery_request", Integer.class)).isEqualTo(2);
+    }
+
+    @Test void concurrentRedeliveryRequestsReuseOnePersistedNotification() throws Exception {
+        String token = issue("tester");
+        String admin = login();
+        String exam = finishedExam(token);
+        assertThat(delivery.deliverDue()).isEqualTo(1);
+        String path = "/api/deliveries/" + deliveryRow(exam).get("id") + "/redeliver";
+        // Exercise distinct notification timestamps even when the prior one is ahead of the clock.
+        db.update("UPDATE exam_delivery SET queued_at = ? WHERE exam_id = ?",
+                java.sql.Timestamp.from(Instant.now().plusSeconds(60)), exam);
+        var start = new java.util.concurrent.CountDownLatch(1);
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            var requests = new ArrayList<java.util.concurrent.Future<String>>();
+            for (int i = 0; i < 4; i++) requests.add(executor.submit(() -> {
+                start.await();
+                return http.perform(post(path).header("Authorization", "Bearer " + admin))
+                        .andExpect(status().isAccepted()).andReturn().getResponse().getContentAsString();
+            }));
+            start.countDown();
+            var ids = new java.util.HashSet<String>();
+            for (var request : requests) ids.add(JsonPath.read(request.get(10, java.util.concurrent.TimeUnit.SECONDS), "$.id"));
+            assertThat(ids).hasSize(1);
+        }
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM exam_redelivery_request", Integer.class)).isEqualTo(1);
+        assertThat(delivery.deliverDue()).isEqualTo(1);
+        assertThat(receiver.requests).hasSize(2);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"source", "xml", "bsp", "pdf", "xlsx", "pending"})
+    void redeliveryRejectsIncompleteCurrentFiles(String missing) throws Exception {
+        String token = issue("tester");
+        String admin = login();
+        String exam = finishedExam(token);
+        assertThat(delivery.deliverDue()).isEqualTo(1);
+        String path = "/api/deliveries/" + deliveryRow(exam).get("id") + "/redeliver";
+        if (missing.equals("pending")) {
+            storage.failAfter = storage.files.size();
+            submitPdfVersion(token, RECORDING_PDF, null, "replacement awaiting storage");
+        } else {
+            String kind = missing.equals("source") || missing.equals("xml") ? "INPUT" : "OUTPUT";
+            String suffix = missing.equals("source") ? "%.pdf" : missing.equals("bsp") ? "%_bsp" : "%." + missing;
+            db.update("DELETE FROM exam_artifact WHERE exam_id = ? AND kind = ? AND LOWER(file_name) LIKE ?", exam, kind, suffix);
+        }
+        http.perform(post(path).header("Authorization", "Bearer " + admin))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.message").value(
+                        "This exam is not ready for delivery. All analysis outputs and its source PDF must be stored."));
+        assertThat(queueType(exam)).isNull();
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM exam_redelivery_request", Integer.class)).isZero();
+        assertThat(delivery.deliverDue()).isZero();
+    }
+
+    @Test void redeliveryRejectsUnknownUnsentAndAlreadyQueuedExams() throws Exception {
+        String token = issue("tester");
+        String admin = login();
+        http.perform(post("/api/deliveries/missing/redeliver").header("Authorization", "Bearer " + admin))
+                .andExpect(status().isNotFound());
+        String exam = finishedExam(token);
+        receiver.reply = request -> new Reply(500, "");
+        assertThat(delivery.deliverDue()).isZero();
+        String path = "/api/deliveries/" + deliveryRow(exam).get("id") + "/redeliver";
+        http.perform(post(path).header("Authorization", "Bearer " + admin)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("Only delivered exams can be redelivered."));
+        receiver.reply = Reply::ok;
+        deliveryDue(exam);
+        assertThat(delivery.deliverDue()).isEqualTo(1);
+        submitPdfVersion(token, RECORDING_PDF, null, "changed source PDF");
+        http.perform(post(path).header("Authorization", "Bearer " + admin)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("This exam already has a delivery queued or in progress."));
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM exam_redelivery_request", Integer.class)).isZero();
+    }
+
+    @Test void redeliveryRollsBackQueueWhenAuditInsertFails() throws Exception {
+        String token = issue("tester");
+        String admin = login();
+        String exam = finishedExam(token);
+        assertThat(delivery.deliverDue()).isEqualTo(1);
+        db.execute("ALTER TABLE exam_redelivery_request ADD CONSTRAINT test_redelivery_failure CHECK (requested_by <> 'tester')");
+        try {
+            http.perform(post("/api/deliveries/" + deliveryRow(exam).get("id") + "/redeliver")
+                    .header("Authorization", "Bearer " + admin)).andExpect(status().is5xxServerError());
+            assertThat(queueType(exam)).isNull();
+            assertThat(db.queryForObject("SELECT COUNT(*) FROM exam_redelivery_request", Integer.class)).isZero();
+        } finally {
+            db.execute("ALTER TABLE exam_redelivery_request DROP CONSTRAINT test_redelivery_failure");
+        }
     }
 
     @Test void deliversFinishedExamWithAllItsDataAndConsumesItsQueueEntry() throws Exception {
