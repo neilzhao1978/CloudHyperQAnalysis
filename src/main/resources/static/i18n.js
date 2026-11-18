@@ -180,6 +180,7 @@ const I18n = (() => {
     nextRetry: ['Automatic retry scheduled for {time}.', '将在 {time} 自动重试。'],
     retryAnalysis: ['Retry analysis', '重新分析'],
     reanalyzeExam: ['Reanalyze exam', '重新分析检查'],
+    previousResultsHidden: ['Previous results are hidden until the new analysis finishes. Click Refresh afterwards to download the new files.', '新的分析完成前将隐藏之前的结果。分析完成后请点击“刷新”以下载新文件。'],
     reanalysisHint: ['Analyze the recording XML again to regenerate the PDF and BSP, then deliver the exam again after success.', '重新分析记录 XML 以重新生成 PDF 和 BSP，成功后自动重新发送检查。'],
     reanalysisQueued: ['Reanalysis queued. The exam will be delivered again after analysis succeeds and its source PDF is stored.', '已加入重新分析队列，分析成功且原始 PDF 已存储后将自动重新发送检查。'],
     queuingAnalysis: ['Queuing analysis…', '正在提交重新分析…'],

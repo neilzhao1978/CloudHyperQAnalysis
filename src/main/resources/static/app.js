@@ -671,7 +671,11 @@ function renderRecording(view, examView, headerActions) {
     button.addEventListener('click', () => downloadArtifact(`/api/jobs/${job.id}/inputs/${input.id}/download`));
     actions.append(button);
   }
-  for (const output of view.outputs) {
+  // While a reanalysis is pending, the stored outputs are the previous results; hide them so
+  // they are not mistaken for the new ones. They return if the new attempts all fail.
+  const pending = ['QUEUED', 'RUNNING', 'RETRY'].includes(job.status);
+  if (pending && view.outputs.length) details.append(element('p', 'hint', t('previousResultsHidden')));
+  for (const output of pending ? [] : view.outputs) {
     const button = element('button', 'secondary', t('downloadFile', { filename: output.fileName }));
     button.type = 'button';
     button.addEventListener('click', () => downloadArtifact(`/api/jobs/${job.id}/outputs/${output.id}/download`));

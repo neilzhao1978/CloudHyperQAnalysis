@@ -234,6 +234,8 @@ async function main() {
     reanalysis.state.retryGate.resolve();
     await reanalysis.page.locator('.recording .job-state.QUEUED').waitFor();
     assert.match(await reanalysis.page.locator('.job-feedback').textContent(), /delivered again after analysis succeeds/);
+    assert.equal(await reanalysis.page.getByRole('button', { name: /^Download .*(_bsp|-S\.pdf|-S\.xlsx)$/ }).count(), 0);
+    assert.equal(await reanalysis.page.getByText('Previous results are hidden until the new analysis finishes.', { exact: false }).count(), 1);
     assert.equal(await reanalysis.page.locator('.exam-badges').textContent(), 'StressProcessing');
     assert.equal(await reanalysis.page.locator('.delivery-hint').count(), 0);
     assert.equal(await reanalysis.page.getByRole('button', { name: 'Reanalyze exam', exact: true }).count(), 0);
