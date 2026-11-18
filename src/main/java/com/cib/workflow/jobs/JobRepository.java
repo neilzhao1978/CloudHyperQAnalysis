@@ -200,13 +200,16 @@ public class JobRepository {
     public boolean complete(String id, List<StoredArtifact> artifacts) {
         String examId = lockExamForJob(id);
         if (!isRunning(id)) return false;
+        // Publish one current result set atomically; failed attempts keep the previous files.
+        queueCleanup(db.queryForList("SELECT object_key FROM exam_artifact WHERE job_id = ? AND kind = 'OUTPUT'", String.class, id));
+        db.update("DELETE FROM exam_artifact WHERE job_id = ? AND kind = 'OUTPUT'", id);
         for (var artifact : artifacts) {
             db.update("INSERT INTO exam_artifact(id,job_id,exam_id,kind,file_name,object_key,object_url,size_bytes) "
                             + "VALUES (?,?,?,?,?,?,?,?)", UUID.randomUUID().toString(), id, examId, "OUTPUT",
                     artifact.fileName(), artifact.objectKey(), artifact.objectUrl(), artifact.sizeBytes());
         }
         db.update("UPDATE analysis_job SET status = 'SUCCEEDED', finished_at = ?, error_message = NULL, retry_at = NULL WHERE id = ?", Timestamp.from(Instant.now()), id);
-        queue.enqueueIfReady(examId);
+        queue.enqueueForDeliveryIfReady(examId);
         return true;
     }
     private String lockExamForJob(String id) {
@@ -241,6 +244,23 @@ public class JobRepository {
     public List<CleanupArtifact> pendingCleanup() {
         return db.query("SELECT id, object_key FROM artifact_cleanup LIMIT 100",
                 (rs, n) -> new CleanupArtifact(rs.getString("id"), rs.getString("object_key")));
+    }
+    public boolean matchesFingerprint(String id, String fingerprint) {
+        return db.queryForObject("SELECT COUNT(*) FROM analysis_job WHERE id = ? AND input_fingerprint = ?",
+                Integer.class, id, fingerprint) == 1;
+    }
+    @Transactional
+    public void reanalyze(String id) {
+        String examId = lockExamForJob(id);
+        String status = db.queryForObject("SELECT status FROM analysis_job WHERE id = ?", String.class, id);
+        if (List.of("QUEUED", "RUNNING", "RETRY").contains(status)) return;
+        if (!List.of("SUCCEEDED", "FAILED").contains(status)) {
+            throw new ApiException(HttpStatus.CONFLICT, "Only completed or failed recordings can be reanalyzed.");
+        }
+        db.update("DELETE FROM exam_queue WHERE exam_id = ?", examId);
+        db.update("UPDATE exam SET completed_at = NULL WHERE id = ?", examId);
+        db.update("UPDATE analysis_job SET status = 'QUEUED', attempt_count = 0, retry_at = NULL, "
+                + "finished_at = NULL, error_message = NULL, analysis_duration_ms = NULL WHERE id = ?", id);
     }
     public void cleaned(String id) { db.update("DELETE FROM artifact_cleanup WHERE id = ?", id); }
     @Transactional

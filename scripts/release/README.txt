@@ -65,6 +65,11 @@ a trusted network. Leave DELIVERY_ENDPOINT empty to keep delivery off.
 
 DATA AND UPGRADES
 WORK_DIRECTORY defaults to ./data and holds pending recordings/source PDFs.
+Completed recordings retain their original upload.zip for the Reanalyze exam
+action. Reanalysis keeps the same exam, replaces generated results after success,
+and queues delivery again once its source PDF is stored. Older exams whose ZIP
+was removed prompt for the original package. Include retained ZIPs in backups
+and working-directory storage planning.
 Keep that directory and the database across restarts/upgrades. To upgrade, extract
 the new ZIP to a new folder, use the same deployment environment or copy your
 private config/environment.json, and set WORK_DIRECTORY to the previous absolute
@@ -73,6 +78,7 @@ instances against the same database at once.
 
 BUILD AND INTEGRITY
 release-manifest.json lists relative package paths, sizes, and SHA-256 hashes.
+Its testsSkipped field records whether the package was built without tests.
 The ZIP also has a SHA-256 sidecar file. check.cmd verifies the immutable package
 files; local configuration, runtime data, and newly created logs are not included
 in the manifest. Analyzer data/report paths in bsp.properties were made relative

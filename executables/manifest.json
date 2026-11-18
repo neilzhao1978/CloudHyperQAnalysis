@@ -1221,8 +1221,8 @@
     "package": "rest",
     "source": "E:\\git\\RestILSpy\\bin\\x86\\Release\\Config\\bsp.properties",
     "file": "executables/rest/config/bsp.properties",
-    "bytes": 196,
-    "sha256": "15F143EBFA1D9C0211307384B44D6193B4FA6AE60F543E84BB7FCDA6831C8B40"
+    "bytes": 195,
+    "sha256": "4BCFFEDE3F8C7D434EDDC0FB4BD508A4867BA99C1EF07A080F12AE97E1B2FD58"
   },
   {
     "package": "rest",

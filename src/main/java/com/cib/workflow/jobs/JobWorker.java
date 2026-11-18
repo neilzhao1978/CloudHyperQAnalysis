@@ -152,7 +152,14 @@ public class JobWorker {
             }
             cleanup.run();
             if (persisted) {
-                try { JobService.deleteDirectory(directory); }
+                try {
+                    // Keep the complete input package for future reanalysis, including external waveforms.
+                    try (var paths = Files.list(directory)) {
+                        for (Path path : paths.filter(p -> !p.getFileName().toString().equals("upload.zip")).toList()) {
+                            JobService.deleteDirectory(path);
+                        }
+                    }
+                }
                 catch (IOException e) { LOG.warn("Local cleanup is required for completed job {}", job.id()); }
             }
         }

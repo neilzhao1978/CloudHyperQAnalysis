@@ -116,6 +116,44 @@ public class JobService {
         if (jobs.pending() >= properties.maxPendingJobs()) throw new ApiException(HttpStatus.TOO_MANY_REQUESTS,
                 "The processing queue is full. Try again later.");
     }
+    public synchronized JobView reanalyze(String id, Identity user, MultipartFile file) throws IOException {
+        var job = owned(id, user);
+        if (List.of("QUEUED", "RUNNING", "RETRY").contains(job.status())) return get(id, user);
+        if (!List.of("SUCCEEDED", "FAILED").contains(job.status())) {
+            throw new ApiException(HttpStatus.CONFLICT, "Only completed or failed recordings can be reanalyzed.");
+        }
+        requireQueueCapacity();
+        Path archive = savedArchive(id);
+        if (file != null) {
+            if (file.isEmpty() || file.getSize() > 200L * 1024 * 1024) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "Select a nonempty original ZIP under 200 MB.");
+            }
+            Path root = properties.workDirectory().toAbsolutePath().normalize();
+            Files.createDirectories(root);
+            Path staging = Files.createTempDirectory(root, "reanalysis-");
+            try {
+                file.transferTo(staging.resolve("upload.zip"));
+                Path input = staging.resolve("input");
+                Path xml = zip.extract(staging.resolve("upload.zip"), input);
+                inspector.inspect(xml, input);
+                if (!jobs.matchesFingerprint(id, RecordingFingerprint.of(xml, input))) {
+                    throw new ApiException(HttpStatus.CONFLICT,
+                            "The ZIP must contain the exact original XML and waveform files for this recording.");
+                }
+                Files.createDirectories(archive.getParent());
+                Files.copy(staging.resolve("upload.zip"), archive, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            } finally {
+                deleteDirectory(staging);
+            }
+        }
+        if (!Files.isRegularFile(archive)) throw new ApiException(HttpStatus.CONFLICT,
+                "Saved ZIP is unavailable. Select the original ZIP to reanalyze this recording.");
+        jobs.reanalyze(id);
+        return get(id, user);
+    }
+    private Path savedArchive(String id) {
+        return properties.workDirectory().toAbsolutePath().normalize().resolve(id).resolve("upload.zip");
+    }
     public List<JobRepository.Job> list(Identity user) { return jobs.list(user.username(), user.orgId(), user.admin()); }
     public List<JobRepository.Exam> exams(Identity user) { return jobs.exams(user.username(), user.orgId(), user.admin()); }
 
@@ -155,7 +193,7 @@ public class JobService {
     private JobView view(JobRepository.Job job, List<JobRepository.Artifact> artifacts, Predicate<String> pdfAccess) {
         return new JobView(job, artifacts.stream().filter(a -> a.kind().equals("INPUT")
                         && (isXml(a) || pdfAccess.test(a.id()))).toList(),
-                artifacts.stream().filter(a -> a.kind().equals("OUTPUT")).toList());
+                artifacts.stream().filter(a -> a.kind().equals("OUTPUT")).toList(), Files.isRegularFile(savedArchive(job.id())));
     }
     public java.net.URI download(String id, String artifactId, String kind, Identity user) {
         owned(id, user);
@@ -185,7 +223,7 @@ public class JobService {
         }
     }
     public record JobView(JobRepository.Job job, List<JobRepository.Artifact> inputs,
-                          List<JobRepository.Artifact> outputs) { }
+                          List<JobRepository.Artifact> outputs, boolean savedZipAvailable) { }
     public record ExamView(JobRepository.Exam exam, List<JobView> recordings,
                            ExamDeliveryRepository.DeliveryState delivery) { }
     public record ExamPage(List<ExamView> items, int page, int pageSize, long total) { }

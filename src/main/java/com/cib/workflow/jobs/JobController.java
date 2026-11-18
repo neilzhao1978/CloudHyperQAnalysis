@@ -34,6 +34,12 @@ public class JobController {
     public JobService.JobView get(@PathVariable String id, @AuthenticationPrincipal AuthService.Identity user) {
         return jobs.get(id, user);
     }
+    @PostMapping("/{id}/reanalyze")
+    public ResponseEntity<JobService.JobView> reanalyze(@PathVariable String id,
+            @RequestPart(value = "file", required = false) MultipartFile file,
+            @AuthenticationPrincipal AuthService.Identity user) throws IOException {
+        return ResponseEntity.accepted().location(URI.create("/api/jobs/" + id)).body(jobs.reanalyze(id, user, file));
+    }
     @GetMapping("/{id}/outputs/{artifactId}/download")
     public Map<String, URI> download(@PathVariable String id, @PathVariable String artifactId,
                                      @AuthenticationPrincipal AuthService.Identity user) {

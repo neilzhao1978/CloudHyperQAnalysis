@@ -2,6 +2,7 @@ package com.cib.workflow.jobs;
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
@@ -17,6 +18,16 @@ public class ExamQueueRepository {
     // Periodic scanning would put already-consumed exams back into the queue without a new upload.
     @Transactional(propagation = Propagation.MANDATORY)
     public boolean enqueueIfReady(String examId) {
+        // Historical migrations also call this before the delivery tables exist.
+        return enqueueIfReady(examId, false);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean enqueueForDeliveryIfReady(String examId) {
+        return enqueueIfReady(examId, true);
+    }
+
+    private boolean enqueueIfReady(String examId, boolean ensureNewNotification) {
         String type = db.queryForObject("SELECT type FROM exam WHERE id = ? FOR UPDATE", String.class, examId);
         if (!"Rest".equals(type) && !"Stress".equals(type)) return false;
         boolean ready = db.queryForObject("""
@@ -46,8 +57,16 @@ public class ExamQueueRepository {
         db.update("UPDATE exam SET completed_at = COALESCE(completed_at, ?) WHERE id = ?", Timestamp.from(Instant.now()), examId);
         // Lock an existing row so an external consumer cannot delete it between checking and updating.
         if (db.queryForList("SELECT exam_id FROM exam_queue WHERE exam_id = ? FOR UPDATE", String.class, examId).isEmpty()) {
+            Instant enteredAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
+            Timestamp latest = !ensureNewNotification ? null : db.queryForObject("SELECT MAX(queued_at) FROM ("
+                            + "SELECT queued_at FROM exam_delivery WHERE exam_id = ? UNION ALL "
+                            + "SELECT queued_at FROM exam_redelivery_request WHERE exam_id = ?) notifications",
+                    Timestamp.class, examId, examId);
+            if (latest != null && !enteredAt.isAfter(latest.toInstant())) {
+                enteredAt = latest.toInstant().plus(1, ChronoUnit.MICROS);
+            }
             db.update("INSERT INTO exam_queue(exam_id,type,entered_at) VALUES (?,?,?)",
-                    examId, type, Timestamp.from(Instant.now()));
+                    examId, type, Timestamp.from(enteredAt));
         } else {
             db.update("UPDATE exam_queue SET type = ? WHERE exam_id = ?", type, examId);
         }

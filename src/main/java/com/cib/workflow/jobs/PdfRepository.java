@@ -165,7 +165,7 @@ public class PdfRepository {
                         + "VALUES (?,?,?,?,?,?,?,?)", pdf.id(), plan.jobId(), pdf.examId(), "INPUT", pdf.fileName(),
                 plan.key(), url, pdf.sizeBytes());
         db.update("UPDATE uploaded_pdf SET status = 'STORED', attempt_key = NULL, error_message = NULL WHERE id = ?", pdf.id());
-        queue.enqueueIfReady(pdf.examId());
+        queue.enqueueForDeliveryIfReady(pdf.examId());
         return true;
     }
 

@@ -1,4 +1,4 @@
-param([string]$JdkDirectory, [string]$VcRuntimeDirectory, [string]$LegacyRuntimeDirectory)
+param([string]$JdkDirectory, [string]$VcRuntimeDirectory, [string]$LegacyRuntimeDirectory, [switch]$SkipTests)
 $ErrorActionPreference = 'Stop'
 $projectDirectory = Split-Path $PSScriptRoot -Parent
 Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -29,14 +29,20 @@ New-Item -ItemType Directory -Force -Path $releaseOutput, $stagingDirectory | Ou
 Push-Location $projectDirectory
 try {
     # This profile builds in an isolated directory and excludes private local properties.
-    Write-Host 'Building and testing the release JAR (private development configuration excluded)...'
+    Write-Host $(if ($SkipTests) { 'Building the release JAR without tests (private development configuration excluded)...' }
+        else { 'Building and testing the release JAR (private development configuration excluded)...' })
     $previousJavaHome = $env:JAVA_HOME
     try {
         $env:JAVA_HOME = $JdkDirectory
-        $testSocketDirectory = Join-Path $projectDirectory 'target/java-sockets'
-        [IO.Directory]::CreateDirectory($testSocketDirectory) | Out-Null
-        & mvn.cmd '-B' '-ntp' '-Prelease' "-DargLine=-Djdk.net.unixdomain.tmpdir=`"$testSocketDirectory`"" `
-            'clean' 'verify' *> $buildLog
+        $mavenArguments = @('-B', '-ntp', '-Prelease')
+        if ($SkipTests) {
+            $mavenArguments += @('-Dmaven.test.skip=true', 'clean', 'package')
+        } else {
+            $testSocketDirectory = Join-Path $projectDirectory 'target/java-sockets'
+            [IO.Directory]::CreateDirectory($testSocketDirectory) | Out-Null
+            $mavenArguments += @("-DargLine=-Djdk.net.unixdomain.tmpdir=`"$testSocketDirectory`"", 'clean', 'verify')
+        }
+        & mvn.cmd @mavenArguments *> $buildLog
         if ($LASTEXITCODE -ne 0) { throw "Release build failed. See $buildLog" }
     } finally { $env:JAVA_HOME = $previousJavaHome }
     $jarPath = Join-Path $projectDirectory "target/release-build/workflow-api-$($pom.project.version).jar"
@@ -51,12 +57,15 @@ try {
     New-Item -ItemType Directory -Path (Join-Path $stagingDirectory 'app') | Out-Null
     Copy-Item -LiteralPath $jarPath -Destination (Join-Path $stagingDirectory 'app/workflow-api.jar')
 
-    Write-Host 'Testing and packaging the Windows Upload Agent...'
-    Push-Location (Join-Path $projectDirectory 'upload-agent')
-    try {
-        & go test './...'
-        if ($LASTEXITCODE -ne 0) { throw 'Upload Agent tests failed.' }
-    } finally { Pop-Location }
+    Write-Host $(if ($SkipTests) { 'Packaging the Windows Upload Agent without tests...' }
+        else { 'Testing and packaging the Windows Upload Agent...' })
+    if (-not $SkipTests) {
+        Push-Location (Join-Path $projectDirectory 'upload-agent')
+        try {
+            & go test './...'
+            if ($LASTEXITCODE -ne 0) { throw 'Upload Agent tests failed.' }
+        } finally { Pop-Location }
+    }
     $agentOutput = Join-Path $projectDirectory "target/release-agent-build/$([Guid]::NewGuid())"
     & (Join-Path $projectDirectory 'upload-agent/installer/build-package.ps1') -Output $agentOutput
     $agentArchives = @(Get-ChildItem -LiteralPath $agentOutput -File -Filter 'HyperQUploadAgent-*-windows-x64.zip')
@@ -147,6 +156,7 @@ try {
         name = $packageName
         version = $version
         builtAt = [DateTimeOffset]::UtcNow.ToString('o')
+        testsSkipped = [bool]$SkipTests
         javaVersion = '27'
         architecture = 'windows-x64 (analyzers: x86)'
         files = $fileManifest

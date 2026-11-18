@@ -46,10 +46,10 @@ async function main() {
         view: { job: { id: jobId, originalName: 'clinic-upload.zip', analysisType: 'STRESS', requestedType: 'AUTO',
           recordingTime: exam.examTime, status: 'FAILED', attemptCount: 4, analysisDurationMs: 96700,
           errorMessage: 'Report generation failed (exit code -532462766). Check Microsoft Print to PDF and the local report log.' },
-          inputs: inputs ? [{ id: 'xml-ui', fileName: filename }, { id: 'pdf-ui', fileName: filename.replace('.xml', '.pdf') }] : [], outputs: [] },
+          inputs: inputs ? [{ id: 'xml-ui', fileName: filename }, { id: 'pdf-ui', fileName: filename.replace('.xml', '.pdf') }] : [], outputs: [], savedZipAvailable: true },
         organizations: [{ id: 'org-ui', name: 'Test Clinic' }], tokens: [], deliveries: [], requests: [], deliveryError: null,
         deliveryGate: null, deliveryEntered: deferred(), redeliveryGate: null, redeliveryEntered: deferred(), redeliveryError: null, redeliveryCount: 0,
-        extraExams: [], historyError: null, recentGate: null, recentEntered: deferred(), retryGate: null, retryEntered: deferred(), retryError: null, retryCount: 0
+        extraExams: [], examDelivery: null, historyError: null, recentGate: null, recentEntered: deferred(), retryGate: null, retryEntered: deferred(), retryError: null, retryCount: 0
       };
       await context.route('**/api/**', async route => {
         const request = route.request();
@@ -130,18 +130,23 @@ async function main() {
           if (state.historyError) return reply({ message: state.historyError }, 503);
           const pageNumber = Number(new URL(request.url()).searchParams.get('page') || 0);
           const size = Number(new URL(request.url()).searchParams.get('size') || 20);
-          const all = [{ exam, recordings: [structuredClone(state.view)] }, ...state.extraExams];
+          const all = [{ exam, recordings: [structuredClone(state.view)], delivery: state.examDelivery }, ...state.extraExams];
           const snapshot = { items: all.slice(pageNumber * size, (pageNumber + 1) * size), page: pageNumber, pageSize: size, total: all.length };
           state.recentEntered.resolve();
           if (state.recentGate) await state.recentGate.promise;
           return reply(snapshot);
         }
-        if (url === `/api/jobs/${jobId}/retry`) {
+        if (url === `/api/jobs/${jobId}/retry` || url === `/api/jobs/${jobId}/reanalyze`) {
           assert.equal(request.method(), 'POST');
           state.retryCount++;
           state.retryEntered.resolve();
           if (state.retryGate) await state.retryGate.promise;
           if (state.retryError) return reply({ message: state.retryError }, 409);
+          if (url.endsWith('/reanalyze')) {
+            if (!state.view.savedZipAvailable) assert.match(request.postDataBuffer().toString(), /filename="original.zip"/);
+            exam.completedAt = null;
+            state.examDelivery = null;
+          }
           Object.assign(state.view.job, { status: 'QUEUED', attemptCount: 0, analysisDurationMs: null, errorMessage: null });
           return reply(state.view, 202);
         }
@@ -154,7 +159,7 @@ async function main() {
       if (!initialHash) await page.locator('.recording .job-state.FAILED').waitFor();
       await page.waitForFunction(() => !document.getElementById('workspace').hidden && !document.getElementById('login-button').disabled);
       state.recentEntered = deferred();
-      return { page, state };
+      return { page, state, exam };
     }
 
     const { page, state } = await fixture();
@@ -208,6 +213,42 @@ async function main() {
     assert.equal(await chinese.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
     await chinese.page.locator('.exam').screenshot({ path: path.join(root, 'target/ui-verification/workspace-retry-mobile.png') });
     console.log('PASS: Chinese retry feedback and XML filename on a narrow screen.');
+
+    const reanalysis = await fixture();
+    Object.assign(reanalysis.state.view.job, { status: 'SUCCEEDED', errorMessage: null });
+    reanalysis.exam.completedAt = '2026-10-20T12:47:00Z';
+    reanalysis.state.examDelivery = { status: 'DELIVERED', deliveredAt: '2026-10-20T12:48:00Z', attemptCount: 1 };
+    reanalysis.state.view.outputs = ['_bsp', '-S.pdf', '-S.xlsx'].map((suffix, index) =>
+      ({ id: `output-${index}`, fileName: filename.replace('.xml', suffix) }));
+    await reanalysis.page.evaluate(() => refreshWorkspace());
+    await reanalysis.page.locator('.exam').screenshot({ path: path.join(root, 'target/ui-verification/workspace-reanalysis.png') });
+    reanalysis.state.retryGate = deferred();
+    releases.push(reanalysis.state.retryGate);
+    await reanalysis.page.getByRole('button', { name: 'Reanalyze exam', exact: true }).click();
+    await reanalysis.state.retryEntered.promise;
+    await reanalysis.page.getByRole('button', { name: 'Queuing analysis…', exact: true }).dispatchEvent('click');
+    assert.equal(reanalysis.state.retryCount, 1);
+    reanalysis.state.retryGate.resolve();
+    await reanalysis.page.locator('.recording .job-state.QUEUED').waitFor();
+    assert.match(await reanalysis.page.locator('.job-feedback').textContent(), /delivered again after analysis succeeds/);
+    assert.equal(await reanalysis.page.locator('.exam-badges').textContent(), 'StressProcessing');
+    assert.equal(await reanalysis.page.locator('.delivery-hint').count(), 0);
+    assert.equal(await reanalysis.page.getByRole('button', { name: 'Reanalyze exam', exact: true }).count(), 0);
+    console.log('PASS: completed recordings offer Reanalyze exam, prevent duplicate clicks, and explain automatic redelivery.');
+
+    const archived = await fixture('zh-CN', 390);
+    Object.assign(archived.state.view.job, { status: 'SUCCEEDED', errorMessage: null });
+    archived.exam.completedAt = '2026-10-20T12:47:00Z';
+    archived.state.view.savedZipAvailable = false;
+    await archived.page.evaluate(() => refreshWorkspace());
+    await archived.page.locator('.exam').screenshot({ path: path.join(root, 'target/ui-verification/workspace-reanalysis-mobile.png') });
+    assert.equal(await archived.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+    const chooser = archived.page.waitForEvent('filechooser');
+    await archived.page.getByRole('button', { name: '重新分析检查', exact: true }).click();
+    await (await chooser).setFiles({ name: 'original.zip', mimeType: 'application/zip', buffer: Buffer.from('synthetic ZIP fixture') });
+    await archived.page.locator('.recording .job-state.QUEUED').waitFor();
+    assert.equal(archived.state.retryCount, 1);
+    console.log('PASS: Chinese mobile reanalysis selects the original ZIP when no saved package is available.');
 
     const legacy = await fixture('en-US', 1240, false);
     assert.equal(await legacy.page.locator('.job-file').textContent(), 'File: clinic-upload.zip');

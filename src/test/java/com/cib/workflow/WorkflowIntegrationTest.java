@@ -72,6 +72,7 @@ class WorkflowIntegrationTest {
     @Autowired AppProperties properties;
     @Autowired com.cib.workflow.auth.AuthService auth;
     @Autowired ExamDeliveryWorker delivery;
+    @Autowired com.cib.workflow.delivery.ExamDeliveryRepository deliveries;
     @TempDir Path temp;
 
     // The worker is disabled in tests, so deliveries run only when a test calls deliverDue().
@@ -446,7 +447,8 @@ class WorkflowIntegrationTest {
         assertOutputArtifacts(id, type);
         http.perform(get("/api/jobs/" + id + "/outputs/" + artifactId + "/download").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.url").exists());
-        assertThat(Path.of("target/test-jobs", id)).doesNotExist();
+        assertThat(Path.of("target/test-jobs", id, "upload.zip")).exists();
+        assertThat(Path.of("target/test-jobs", id, "input")).doesNotExist();
     }
     @Test void xmlFilenameDefinesAnIndividualExamAndItsArtifacts() throws Exception {
         String token = issue("tester");
@@ -951,6 +953,156 @@ class WorkflowIntegrationTest {
         http.perform(post("/api/jobs/" + id + "/retry").header("Authorization", "Bearer " + token))
                 .andExpect(status().isAccepted());
     }
+    @ParameterizedTest
+    @EnumSource(value = AnalysisType.class, names = {"REST", "STRESS"})
+    void reanalysisReusesExamAndAutomaticallyDeliversNewResults(AnalysisType type) throws Exception {
+        String token = issue("tester");
+        String id = submitXml(token, recording(type), null);
+        submitPdf(token, RECORDING_PDF, null);
+        worker.process(jobs.claimNext().orElseThrow());
+        var originalJob = jobs.find(id, "tester", ORG_ID, false).orElseThrow();
+        String exam = originalJob.examId();
+        var inputs = jobs.artifacts(id).stream().filter(a -> a.kind().equals("INPUT")).toList();
+        var oldOutputs = jobs.artifacts(id).stream().filter(a -> a.kind().equals("OUTPUT")).toList();
+        assertThat(delivery.deliverDue()).isEqualTo(1);
+        var previous = deliveryRow(exam);
+        // A new notification must remain distinct even after a clock adjustment.
+        db.update("UPDATE exam_delivery SET queued_at = ? WHERE exam_id = ?",
+                java.sql.Timestamp.from(Instant.now().plusSeconds(60)), exam);
+        String path = "/api/jobs/" + id + "/reanalyze";
+        http.perform(post(path)).andExpect(status().isUnauthorized());
+        http.perform(post(path).header("Authorization", "Bearer " + issue("other"))).andExpect(status().isNotFound());
+        db.update("INSERT INTO organization(id,name) VALUES (?,?)", OTHER_ORG_ID, "Other Clinic");
+        http.perform(post(path).header("Authorization", "Bearer " + issue("tester", OTHER_ORG_ID)))
+                .andExpect(status().isNotFound());
+        http.perform(post(path).header("Authorization", "Bearer " + token)).andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.job.id").value(id)).andExpect(jsonPath("$.job.examId").value(exam))
+                .andExpect(jsonPath("$.job.status").value("QUEUED")).andExpect(jsonPath("$.job.attemptCount").value(0))
+                .andExpect(jsonPath("$.savedZipAvailable").value(true));
+        http.perform(post(path).header("Authorization", "Bearer " + token)).andExpect(status().isAccepted());
+        assertThat(db.queryForObject("SELECT completed_at FROM exam WHERE id = ?", java.sql.Timestamp.class, exam)).isNull();
+        assertThat(queueType(exam)).isNull();
+        assertThat(delivery.deliverDue()).isZero();
+        var running = jobs.claimNext().orElseThrow();
+        http.perform(post(path).header("Authorization", "Bearer " + token)).andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.job.attemptCount").value(1));
+        worker.process(running);
+        var current = jobs.find(id, "tester", ORG_ID, false).orElseThrow();
+        assertThat(current.status()).isEqualTo("SUCCEEDED");
+        assertThat(current.createdAt()).isEqualTo(originalJob.createdAt());
+        assertThat(jobs.artifacts(id).stream().filter(a -> a.kind().equals("INPUT"))).containsExactlyElementsOf(inputs);
+        assertThat(jobs.artifacts(id).stream().filter(a -> a.kind().equals("OUTPUT")))
+                .hasSize(oldOutputs.size()).noneMatch(oldOutputs::contains);
+        for (var old : oldOutputs) assertThat(storage.files).doesNotContainKey(old.objectKey());
+        assertThat(queueType(exam)).isEqualTo(type == AnalysisType.REST ? "Rest" : "Stress");
+        assertThat(queueTime(exam)).isAfter((java.sql.Timestamp) deliveryRow(exam).get("queued_at"));
+        assertThat(delivery.deliverDue()).isEqualTo(1);
+        assertThat(deliveryRow(exam).get("id")).isNotEqualTo(previous.get("id"));
+        assertThat(receiver.requests).hasSize(2);
+        var sent = JsonPath.<List<Map<String, Object>>>read(receiver.requests.getLast().body(), "$.artifacts");
+        assertThat(sent).hasSize(inputs.size() + oldOutputs.size());
+        assertThat(sent).extracting(a -> a.get("id")).containsAll(inputs.stream().map(JobRepository.Artifact::id).toList());
+        assertThat(sent).extracting(a -> a.get("id")).doesNotContainAnyElementsOf(oldOutputs.stream().map(JobRepository.Artifact::id).toList());
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM exam", Integer.class)).isEqualTo(1);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM analysis_job", Integer.class)).isEqualTo(1);
+        assertThat(delivery.deliverDue()).isZero();
+    }
+
+    @Test void reanalysisRestoresOnlyTheExactOriginalPackageWhenSavedZipIsMissing() throws Exception {
+        String token = issue("tester");
+        String id = submitXml(token, recording(AnalysisType.REST), null);
+        byte[] archive = Files.readAllBytes(properties.workDirectory().resolve(id).resolve("upload.zip"));
+        worker.process(jobs.claimNext().orElseThrow());
+        Files.delete(properties.workDirectory().resolve(id).resolve("upload.zip"));
+        String path = "/api/jobs/" + id + "/reanalyze";
+        http.perform(get("/api/jobs/" + id).header("Authorization", "Bearer " + token))
+                .andExpect(jsonPath("$.savedZipAvailable").value(false));
+        http.perform(post(path).header("Authorization", "Bearer " + token)).andExpect(status().isConflict());
+        String otherId = submitXml(token, "<different/>", null);
+        byte[] different = Files.readAllBytes(properties.workDirectory().resolve(otherId).resolve("upload.zip"));
+        http.perform(multipart(path).file(new MockMultipartFile("file", "wrong.zip", "application/zip", different))
+                .header("Authorization", "Bearer " + token)).andExpect(status().isConflict());
+        assertThat(jobs.find(id, "tester", ORG_ID, false).orElseThrow().status()).isEqualTo("SUCCEEDED");
+        assertThat(properties.workDirectory().resolve(id).resolve("upload.zip")).doesNotExist();
+        http.perform(multipart(path).file(new MockMultipartFile("file", "original.zip", "application/zip", archive))
+                .header("Authorization", "Bearer " + token)).andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.job.id").value(id)).andExpect(jsonPath("$.savedZipAvailable").value(true));
+        assertThat(Files.readAllBytes(properties.workDirectory().resolve(id).resolve("upload.zip"))).isEqualTo(archive);
+    }
+
+    @Test void failedReanalysisWithdrawsOldNotificationAndWaitsForSuccessfulResultsAndSourcePdf() throws Exception {
+        String token = issue("tester");
+        String exam = finishedExam(token);
+        String id = db.queryForObject("SELECT id FROM analysis_job WHERE exam_id = ?", String.class, exam);
+        var oldOutputs = jobs.artifacts(id).stream().filter(a -> a.kind().equals("OUTPUT")).toList();
+        http.perform(post("/api/jobs/" + id + "/reanalyze").header("Authorization", "Bearer " + token))
+                .andExpect(status().isAccepted());
+        assertThat(queueType(exam)).isNull();
+        analyzer.fail = true;
+        worker.process(jobs.claimNext().orElseThrow());
+        assertThat(delivery.deliverDue()).isZero();
+        assertThat(jobs.artifacts(id)).containsAll(oldOutputs);
+        analyzer.fail = false;
+        retryDue(id);
+        // A pending replacement PDF must still prevent delivery after analysis succeeds.
+        storage.failAfter = 0;
+        submitPdfVersion(token, RECORDING_PDF, null, "replacement");
+        storage.failAfter = Integer.MAX_VALUE;
+        worker.process(jobs.claimNext().orElseThrow());
+        assertThat(jobs.find(id, "tester", ORG_ID, false).orElseThrow().status()).isEqualTo("SUCCEEDED");
+        assertThat(queueType(exam)).isNull();
+        assertThat(delivery.deliverDue()).isZero();
+        db.update("UPDATE uploaded_pdf SET retry_at = NULL WHERE exam_id = ?", exam);
+        pdfs.processReady();
+        assertThat(queueType(exam)).isEqualTo("Rest");
+        assertThat(delivery.deliverDue()).isEqualTo(1);
+    }
+
+    @Test void reanalysisRetainsAndReusesExternalWaveforms() throws Exception {
+        String token = issue("tester");
+        byte[] original;
+        try (var bytes = new ByteArrayOutputStream(); var archive = new ZipOutputStream(bytes)) {
+            archive.putNextEntry(new ZipEntry("nested/" + RECORDING_XML));
+            archive.write("<r><external_reference>wave.ful</external_reference></r>".getBytes(StandardCharsets.UTF_8));
+            archive.closeEntry();
+            archive.putNextEntry(new ZipEntry("nested/wave.ful"));
+            archive.write("original waveform".getBytes(StandardCharsets.UTF_8));
+            archive.closeEntry();
+            archive.finish();
+            original = bytes.toByteArray();
+        }
+        String result = http.perform(multipart("/api/jobs")
+                .file(new MockMultipartFile("file", "original.zip", "application/zip", original))
+                .header("Authorization", "Bearer " + token)).andExpect(status().isAccepted())
+                .andReturn().getResponse().getContentAsString();
+        String id = JsonPath.read(result, "$.job.id");
+        worker.process(jobs.claimNext().orElseThrow());
+        assertThat(Files.readAllBytes(properties.workDirectory().resolve(id).resolve("upload.zip"))).isEqualTo(original);
+        http.perform(post("/api/jobs/" + id + "/reanalyze").header("Authorization", "Bearer " + token))
+                .andExpect(status().isAccepted());
+        worker.process(jobs.claimNext().orElseThrow());
+        assertThat(jobs.find(id, "tester", ORG_ID, false).orElseThrow().status()).isEqualTo("SUCCEEDED");
+        assertThat(properties.workDirectory().resolve(id).resolve("input")).doesNotExist();
+        assertThat(Files.readAllBytes(properties.workDirectory().resolve(id).resolve("upload.zip"))).isEqualTo(original);
+    }
+
+    @Test void earlierDeliveryAcknowledgementCannotConsumeReanalysisNotification() throws Exception {
+        String token = issue("tester");
+        String exam = finishedExam(token);
+        String id = db.queryForObject("SELECT id FROM analysis_job WHERE exam_id = ?", String.class, exam);
+        var earlier = deliveries.claim(exam, Instant.now()).orElseThrow();
+        http.perform(post("/api/jobs/" + id + "/reanalyze").header("Authorization", "Bearer " + token))
+                .andExpect(status().isAccepted());
+        worker.process(jobs.claimNext().orElseThrow());
+        var notification = queueTime(exam);
+        assertThat(notification.toInstant()).isAfter(earlier.queuedAt());
+        deliveries.delivered(earlier.deliveryId(), 200, Instant.now());
+        assertThat(queueTime(exam)).isEqualTo(notification);
+        assertThat(delivery.deliverDue()).isEqualTo(1);
+        assertThat(deliveryRow(exam).get("id")).isNotEqualTo(earlier.deliveryId());
+        assertThat(queueType(exam)).isNull();
+    }
+
     private void retryDue(String id) {
         db.update("UPDATE analysis_job SET retry_at = ? WHERE id = ?", java.sql.Timestamp.from(Instant.now().minusSeconds(1)), id);
     }
@@ -1165,7 +1317,8 @@ class WorkflowIntegrationTest {
         http.perform(get("/api/jobs/" + id).header("Authorization", "Bearer " + token))
                 .andExpect(jsonPath("$.job.analysisDurationMs").value(5_000));
         assertOutputArtifacts(id, type);
-        assertThat(Path.of("target/test-jobs", id)).doesNotExist();
+        assertThat(Path.of("target/test-jobs", id, "upload.zip")).exists();
+        assertThat(Path.of("target/test-jobs", id, "input")).doesNotExist();
     }
 
     private void assertOutputArtifacts(String id, AnalysisType type) {

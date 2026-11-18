@@ -582,7 +582,7 @@ async function downloadArtifact(path) {
   } catch (error) { $('exams-status').textContent = I18n.error(error.message); }
 }
 
-function renderRecording(view) {
+function renderRecording(view, examView) {
   const job = view.job;
   const row = element('div', 'recording', '');
   const header = element('div', 'recording-header', '');
@@ -598,7 +598,7 @@ function renderRecording(view) {
   header.append(info, element('span', `job-state ${job.status}`, t(`status${job.status}`)));
   const details = element('div', 'job-details', '');
   if (job.errorMessage) details.append(element('p', 'job-error', I18n.error(job.errorMessage)));
-  if (!retryingJobs.has(job.id) && job.status !== 'FAILED' && job.status !== 'QUEUED') retryMessages.delete(job.id);
+  if (!retryingJobs.has(job.id) && !['FAILED', 'SUCCEEDED', 'QUEUED'].includes(job.status)) retryMessages.delete(job.id);
   const message = retryMessages.get(job.id);
   const feedback = element('p', message?.error ? 'job-feedback error' : 'job-feedback hint', message?.text || '');
   feedback.setAttribute('role', 'status');
@@ -607,12 +607,40 @@ function renderRecording(view) {
   if (job.status === 'RETRY' && job.retryAt) details.append(element('p', 'hint',
     t('nextRetry', { time: new Date(job.retryAt).toLocaleString(I18n.locale) })));
   const actions = element('div', 'job-actions', '');
-  if (job.status === 'FAILED') {
-    const retry = element('button', 'secondary', t(retryingJobs.has(job.id) ? 'queuingAnalysis' : 'retryAnalysis'));
+  if (job.status === 'FAILED' || job.status === 'SUCCEEDED') {
+    const reanalysis = job.status === 'SUCCEEDED';
+    const label = reanalysis ? 'reanalyzeExam' : 'retryAnalysis';
+    const retry = element('button', 'secondary', t(retryingJobs.has(job.id) ? 'queuingAnalysis' : label));
     retry.type = 'button';
     retry.disabled = retryingJobs.has(job.id);
-    retry.addEventListener('click', async () => {
+    if (reanalysis) retry.title = t('reanalysisHint');
+    const originalZip = document.createElement('input');
+    originalZip.type = 'file';
+    originalZip.accept = '.zip';
+    originalZip.hidden = true;
+    originalZip.setAttribute('aria-label', t('selectOriginalZip'));
+    originalZip.addEventListener('change', () => {
+      const file = originalZip.files[0];
+      if (file) void queueAnalysis(file);
+      originalZip.value = '';
+    });
+    retry.addEventListener('click', () => {
       if (retryingJobs.has(job.id)) return;
+      if (reanalysis && !view.savedZipAvailable) {
+        feedback.hidden = false;
+        feedback.className = 'job-feedback hint';
+        feedback.textContent = t('selectOriginalZip');
+        originalZip.click();
+      } else void queueAnalysis();
+    });
+    async function queueAnalysis(file) {
+      if (retryingJobs.has(job.id)) return;
+      if (file && (!/\.zip$/i.test(file.name) || !file.size || file.size > 200 * 1024 * 1024)) {
+        feedback.hidden = false;
+        feedback.className = 'job-feedback error';
+        feedback.textContent = t('invalidUpload');
+        return;
+      }
       const activeToken = token;
       retryingJobs.add(job.id);
       retryMessages.delete(job.id);
@@ -622,16 +650,23 @@ function renderRecording(view) {
       feedback.className = 'job-feedback hint';
       feedback.textContent = t('queuingAnalysis');
       try {
-        const updated = await api(`/api/jobs/${job.id}/retry`, { method: 'POST' });
+        const body = file ? new FormData() : undefined;
+        if (file) body.append('file', file);
+        const updated = await api(`/api/jobs/${job.id}/${reanalysis ? 'reanalyze' : 'retry'}`, { method: 'POST', body });
         if (activeToken !== token) return;
         // Apply the server's response immediately. A poll already in flight must
         // not replace it with a snapshot captured before this retry.
         workspaceRevision++;
         retryingJobs.delete(job.id);
-        retryMessages.set(job.id, { text: t('analysisRetryQueued'), error: false });
+        const queuedMessage = t(reanalysis ? 'reanalysisQueued' : 'analysisRetryQueued');
+        retryMessages.set(job.id, { text: queuedMessage, error: false });
         const current = document.querySelector(`[data-job-id="${job.id}"]`);
-        if (current) current.replaceWith(renderRecording(updated));
-        $('exams-status').textContent = t('analysisRetryQueued');
+        if (current && examView) current.closest('.exam').replaceWith(renderExam({
+          ...examView, exam: { ...examView.exam, completedAt: null }, delivery: null,
+          recordings: examView.recordings.map(recording => recording.job.id === job.id ? updated : recording)
+        }));
+        else if (current) current.replaceWith(renderRecording(updated));
+        $('exams-status').textContent = queuedMessage;
       } catch (error) {
         if (activeToken !== token) return;
         const message = I18n.error(error.message);
@@ -644,12 +679,12 @@ function renderRecording(view) {
         if (activeToken === token) {
           retryingJobs.delete(job.id);
           const current = document.querySelector(`[data-job-id="${job.id}"] .retry-analysis`);
-          if (current) { current.disabled = false; current.textContent = t('retryAnalysis'); }
+          if (current) { current.disabled = false; current.textContent = t(label); }
         }
       }
-    });
+    }
     retry.classList.add('retry-analysis');
-    actions.append(retry);
+    actions.append(retry, originalZip);
   }
   for (const input of view.inputs) {
     const isXml = /\.xml$/i.test(input.fileName);
@@ -695,7 +730,7 @@ function renderExam(view) {
     status: t(`delivery${view.delivery.status}`), details: deliveryDetails(view.delivery)
   })));
   const recordings = element('div', 'recordings', '');
-  for (const recording of view.recordings) recordings.append(renderRecording(recording));
+  for (const recording of view.recordings) recordings.append(renderRecording(recording, view));
   if (!view.recordings.length) recordings.append(element('p', 'hint', exam.type
     ? t('noAccessibleRecordings') : t('waitingRecording')));
   card.append(recordings);

@@ -3,6 +3,7 @@ param(
     [string]$RestSource = 'E:\git\RestILSpy',
     [ValidateSet('all', 'stress', 'rest')][string]$PackageType = 'all',
     [switch]$RefreshManifest,
+    [switch]$RefreshConfigHashes,
     [switch]$RuntimeOnly,
     [string]$RuntimeDestination,
     [string]$VcRuntimeDirectory,
@@ -10,13 +11,21 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $projectDirectory = Split-Path $PSScriptRoot -Parent
+if ($RefreshConfigHashes -and -not $RefreshManifest) {
+    throw 'RefreshConfigHashes requires RefreshManifest.'
+}
 if ($RefreshManifest) {
     $manifestPath = Join-Path $projectDirectory 'executables/manifest.json'
     $manifestEntries = @(Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json)
     $retainedEntries = @($manifestEntries | Where-Object { $_.file -notmatch '(^|/)log[^/]*\.txt$' })
     foreach ($entry in $retainedEntries) {
         $assetPath = Join-Path $projectDirectory $entry.file
-        if ((Get-FileHash -LiteralPath $assetPath -Algorithm SHA256).Hash -ne $entry.sha256) {
+        $assetHash = (Get-FileHash -LiteralPath $assetPath -Algorithm SHA256).Hash
+        if ($RefreshConfigHashes -and $entry.file -match '^executables/(stress|rest)/config/bsp\.properties$') {
+            $entry.bytes = (Get-Item -LiteralPath $assetPath).Length
+            $entry.sha256 = $assetHash
+        }
+        if ($assetHash -ne $entry.sha256) {
             throw "Analyzer checksum mismatch: $($entry.file). Refresh the bundles from their source builds."
         }
     }
