@@ -146,10 +146,49 @@ public class JobService {
                 deleteDirectory(staging);
             }
         }
-        if (!Files.isRegularFile(archive)) throw new ApiException(HttpStatus.CONFLICT,
-                "Saved ZIP is unavailable. Select the original ZIP to reanalyze this recording.");
+        if (!Files.isRegularFile(archive)) restoreFromStoredXml(id, archive);
         jobs.reanalyze(id);
         return get(id, user);
+    }
+    /**
+     * Rebuilds the analysis package from the stored input XML when the retained ZIP is gone
+     * (successful jobs from older versions deleted it). Only XML-only recordings can be
+     * restored this way; external FUL waveforms are never stored in COS.
+     */
+    private void restoreFromStoredXml(String id, Path archive) throws IOException {
+        var stored = jobs.artifacts(id).stream()
+                .filter(a -> "INPUT".equals(a.kind()) && a.fileName().toLowerCase(java.util.Locale.ROOT).endsWith(".xml"))
+                .findFirst()
+                .orElseThrow(() -> new ApiException(HttpStatus.CONFLICT,
+                        "The stored recording XML is unavailable, so this recording cannot be reanalyzed."));
+        Path root = properties.workDirectory().toAbsolutePath().normalize();
+        Files.createDirectories(root);
+        Path staging = Files.createTempDirectory(root, "reanalysis-");
+        try {
+            Path input = staging.resolve("input");
+            Files.createDirectories(input);
+            Path xml = input.resolve(stored.fileName());
+            try { storage.download(stored.objectKey(), xml); }
+            catch (RuntimeException e) {
+                throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "The stored recording XML could not be downloaded. Try again later.");
+            }
+            try { inspector.inspect(xml, input); }
+            catch (InvalidPackageException e) {
+                if (!e.getMessage().contains("waveform")) throw e;
+                throw new ApiException(HttpStatus.CONFLICT,
+                        "This recording references waveform files that are not stored on the server, so it cannot be reanalyzed from its XML alone.");
+            }
+            Path packageZip = staging.resolve("upload.zip");
+            try (var out = new java.util.zip.ZipOutputStream(Files.newOutputStream(packageZip))) {
+                out.putNextEntry(new java.util.zip.ZipEntry(stored.fileName()));
+                Files.copy(xml, out);
+                out.closeEntry();
+            }
+            Files.createDirectories(archive.getParent());
+            Files.copy(packageZip, archive, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        } finally {
+            deleteDirectory(staging);
+        }
     }
     private Path savedArchive(String id) {
         return properties.workDirectory().toAbsolutePath().normalize().resolve(id).resolve("upload.zip");

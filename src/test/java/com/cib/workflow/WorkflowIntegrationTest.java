@@ -1017,7 +1017,6 @@ class WorkflowIntegrationTest {
         String path = "/api/jobs/" + id + "/reanalyze";
         http.perform(get("/api/jobs/" + id).header("Authorization", "Bearer " + token))
                 .andExpect(jsonPath("$.savedZipAvailable").value(false));
-        http.perform(post(path).header("Authorization", "Bearer " + token)).andExpect(status().isConflict());
         String otherId = submitXml(token, "<different/>", null);
         byte[] different = Files.readAllBytes(properties.workDirectory().resolve(otherId).resolve("upload.zip"));
         http.perform(multipart(path).file(new MockMultipartFile("file", "wrong.zip", "application/zip", different))
@@ -1028,6 +1027,55 @@ class WorkflowIntegrationTest {
                 .header("Authorization", "Bearer " + token)).andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.job.id").value(id)).andExpect(jsonPath("$.savedZipAvailable").value(true));
         assertThat(Files.readAllBytes(properties.workDirectory().resolve(id).resolve("upload.zip"))).isEqualTo(archive);
+    }
+
+    @Test void reanalysisRebuildsPackageFromStoredXmlWhenSavedZipIsMissing() throws Exception {
+        String token = issue("tester");
+        String exam = finishedExam(token);
+        String id = db.queryForObject("SELECT id FROM analysis_job WHERE exam_id = ?", String.class, exam);
+        Path saved = properties.workDirectory().resolve(id).resolve("upload.zip");
+        Files.delete(saved);
+        var oldOutputs = jobs.artifacts(id).stream().filter(a -> a.kind().equals("OUTPUT")).toList();
+        http.perform(post("/api/jobs/" + id + "/reanalyze").header("Authorization", "Bearer " + token))
+                .andExpect(status().isAccepted()).andExpect(jsonPath("$.job.status").value("QUEUED"))
+                .andExpect(jsonPath("$.savedZipAvailable").value(true));
+        try (var zip = new java.util.zip.ZipFile(saved.toFile(), StandardCharsets.UTF_8)) {
+            assertThat(zip.stream().map(ZipEntry::getName).toList()).containsExactly(RECORDING_XML);
+            assertThat(new String(zip.getInputStream(zip.getEntry(RECORDING_XML)).readAllBytes(), StandardCharsets.UTF_8))
+                    .isEqualTo(recording(AnalysisType.REST));
+        }
+        worker.process(jobs.claimNext().orElseThrow());
+        assertThat(jobs.find(id, "tester", ORG_ID, false).orElseThrow().status()).isEqualTo("SUCCEEDED");
+        var newOutputs = jobs.artifacts(id).stream().filter(a -> a.kind().equals("OUTPUT")).toList();
+        assertThat(newOutputs).isNotEmpty().doesNotContainAnyElementsOf(oldOutputs);
+        assertThat(queueType(exam)).isEqualTo("Rest");
+    }
+
+    @Test void reanalysisFromStoredXmlRejectsRecordingsWithExternalWaveforms() throws Exception {
+        String token = issue("tester");
+        byte[] original;
+        try (var bytes = new ByteArrayOutputStream(); var archive = new ZipOutputStream(bytes)) {
+            archive.putNextEntry(new ZipEntry(RECORDING_XML));
+            archive.write("<r><external_reference>wave.ful</external_reference></r>".getBytes(StandardCharsets.UTF_8));
+            archive.closeEntry();
+            archive.putNextEntry(new ZipEntry("wave.ful"));
+            archive.write("waveform".getBytes(StandardCharsets.UTF_8));
+            archive.closeEntry();
+            archive.finish();
+            original = bytes.toByteArray();
+        }
+        String result = http.perform(multipart("/api/jobs")
+                .file(new MockMultipartFile("file", "original.zip", "application/zip", original))
+                .header("Authorization", "Bearer " + token)).andExpect(status().isAccepted())
+                .andReturn().getResponse().getContentAsString();
+        String id = JsonPath.read(result, "$.job.id");
+        worker.process(jobs.claimNext().orElseThrow());
+        Files.delete(properties.workDirectory().resolve(id).resolve("upload.zip"));
+        http.perform(post("/api/jobs/" + id + "/reanalyze").header("Authorization", "Bearer " + token))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.message").value(
+                        "This recording references waveform files that are not stored on the server, so it cannot be reanalyzed from its XML alone."));
+        assertThat(jobs.find(id, "tester", ORG_ID, false).orElseThrow().status()).isEqualTo("SUCCEEDED");
+        assertThat(properties.workDirectory().resolve(id).resolve("upload.zip")).doesNotExist();
     }
 
     @Test void failedReanalysisWithdrawsOldNotificationAndWaitsForSuccessfulResultsAndSourcePdf() throws Exception {
@@ -2559,6 +2607,12 @@ class WorkflowIntegrationTest {
         public URI downloadUrl(String key) { return URI.create("https://test.cos.example/" + key + "?signature=test"); }
         public URI downloadUrl(String key, java.time.Duration lifetime) {
             return URI.create("https://test.cos.example/" + key + "?signature=test&lifetime=" + lifetime.toSeconds());
+        }
+        public void download(String key, Path target) {
+            byte[] bytes = files.get(key);
+            if (bytes == null) throw new IllegalStateException("Missing test object " + key);
+            try { Files.write(target, bytes); }
+            catch (IOException e) { throw new UncheckedIOException(e); }
         }
         public void delete(String key) {
             if (failDelete) throw new IllegalStateException("Simulated COS deletion outage");

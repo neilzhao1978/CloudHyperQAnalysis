@@ -582,7 +582,7 @@ async function downloadArtifact(path) {
   } catch (error) { $('exams-status').textContent = I18n.error(error.message); }
 }
 
-function renderRecording(view, examView) {
+function renderRecording(view, examView, headerActions) {
   const job = view.job;
   const row = element('div', 'recording', '');
   const header = element('div', 'recording-header', '');
@@ -614,33 +614,11 @@ function renderRecording(view, examView) {
     retry.type = 'button';
     retry.disabled = retryingJobs.has(job.id);
     if (reanalysis) retry.title = t('reanalysisHint');
-    const originalZip = document.createElement('input');
-    originalZip.type = 'file';
-    originalZip.accept = '.zip';
-    originalZip.hidden = true;
-    originalZip.setAttribute('aria-label', t('selectOriginalZip'));
-    originalZip.addEventListener('change', () => {
-      const file = originalZip.files[0];
-      if (file) void queueAnalysis(file);
-      originalZip.value = '';
-    });
-    retry.addEventListener('click', () => {
+    retry.dataset.retryJob = job.id;
+    // Reanalysis needs no file: the server uses the retained ZIP or the stored recording XML.
+    retry.addEventListener('click', () => void queueAnalysis());
+    async function queueAnalysis() {
       if (retryingJobs.has(job.id)) return;
-      if (reanalysis && !view.savedZipAvailable) {
-        feedback.hidden = false;
-        feedback.className = 'job-feedback hint';
-        feedback.textContent = t('selectOriginalZip');
-        originalZip.click();
-      } else void queueAnalysis();
-    });
-    async function queueAnalysis(file) {
-      if (retryingJobs.has(job.id)) return;
-      if (file && (!/\.zip$/i.test(file.name) || !file.size || file.size > 200 * 1024 * 1024)) {
-        feedback.hidden = false;
-        feedback.className = 'job-feedback error';
-        feedback.textContent = t('invalidUpload');
-        return;
-      }
       const activeToken = token;
       retryingJobs.add(job.id);
       retryMessages.delete(job.id);
@@ -650,9 +628,7 @@ function renderRecording(view, examView) {
       feedback.className = 'job-feedback hint';
       feedback.textContent = t('queuingAnalysis');
       try {
-        const body = file ? new FormData() : undefined;
-        if (file) body.append('file', file);
-        const updated = await api(`/api/jobs/${job.id}/${reanalysis ? 'reanalyze' : 'retry'}`, { method: 'POST', body });
+        const updated = await api(`/api/jobs/${job.id}/${reanalysis ? 'reanalyze' : 'retry'}`, { method: 'POST' });
         if (activeToken !== token) return;
         // Apply the server's response immediately. A poll already in flight must
         // not replace it with a snapshot captured before this retry.
@@ -678,13 +654,15 @@ function renderRecording(view, examView) {
       } finally {
         if (activeToken === token) {
           retryingJobs.delete(job.id);
-          const current = document.querySelector(`[data-job-id="${job.id}"] .retry-analysis`);
+          const current = document.querySelector(`.retry-analysis[data-retry-job="${job.id}"]`);
           if (current) { current.disabled = false; current.textContent = t(label); }
         }
       }
     }
     retry.classList.add('retry-analysis');
-    actions.append(retry, originalZip);
+    // The exam header hosts Reanalyze exam; Retry analysis stays with the failed recording.
+    if (reanalysis && headerActions) headerActions.append(retry);
+    else actions.append(retry);
   }
   for (const input of view.inputs) {
     const isXml = /\.xml$/i.test(input.fileName);
@@ -723,14 +701,15 @@ function renderExam(view) {
     : view.recordings.some(recording => recording.job.status === 'SUCCEEDED')
       ? t('waitingSourcePdf') : t(exam.type ? 'examProcessing' : 'waitingXml');
   const badges = element('div', 'exam-badges', '');
-  badges.append(element('span', 'pill', type), element('span', `pill ${exam.completedAt ? 'complete' : failed ? 'attention' : ''}`, state));
+  const headerActions = element('div', 'exam-actions', '');
+  badges.append(headerActions, element('span', 'pill', type), element('span', `pill ${exam.completedAt ? 'complete' : failed ? 'attention' : ''}`, state));
   header.append(info, badges);
   card.append(header);
   if (view.delivery) card.append(element('p', 'hint delivery-hint', t('deliveryLine', {
     status: t(`delivery${view.delivery.status}`), details: deliveryDetails(view.delivery)
   })));
   const recordings = element('div', 'recordings', '');
-  for (const recording of view.recordings) recordings.append(renderRecording(recording, view));
+  for (const recording of view.recordings) recordings.append(renderRecording(recording, view, headerActions));
   if (!view.recordings.length) recordings.append(element('p', 'hint', exam.type
     ? t('noAccessibleRecordings') : t('waitingRecording')));
   card.append(recordings);

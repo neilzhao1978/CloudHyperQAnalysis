@@ -68,7 +68,8 @@ WORK_DIRECTORY defaults to ./data and holds pending recordings/source PDFs.
 Completed recordings retain their original upload.zip for the Reanalyze exam
 action. Reanalysis keeps the same exam, replaces generated results after success,
 and queues delivery again once its source PDF is stored. Older exams whose ZIP
-was removed prompt for the original package. Include retained ZIPs in backups
+was removed are reanalyzed from their stored XML; recordings that reference
+external .ful waveforms cannot be restored that way. Include retained ZIPs in backups
 and working-directory storage planning.
 Keep that directory and the database across restarts/upgrades. To upgrade, extract
 the new ZIP to a new folder, use the same deployment environment or copy your

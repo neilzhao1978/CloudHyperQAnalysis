@@ -143,7 +143,8 @@ async function main() {
           if (state.retryGate) await state.retryGate.promise;
           if (state.retryError) return reply({ message: state.retryError }, 409);
           if (url.endsWith('/reanalyze')) {
-            if (!state.view.savedZipAvailable) assert.match(request.postDataBuffer().toString(), /filename="original.zip"/);
+            // Reanalysis never uploads a file; the server uses the saved ZIP or the stored XML.
+            assert.equal(request.postDataBuffer()?.length || 0, 0);
             exam.completedAt = null;
             state.examDelivery = null;
           }
@@ -222,6 +223,8 @@ async function main() {
       ({ id: `output-${index}`, fileName: filename.replace('.xml', suffix) }));
     await reanalysis.page.evaluate(() => refreshWorkspace());
     await reanalysis.page.locator('.exam').screenshot({ path: path.join(root, 'target/ui-verification/workspace-reanalysis.png') });
+    assert.equal(await reanalysis.page.locator('.exam-header .exam-badges .retry-analysis').textContent(), 'Reanalyze exam');
+    assert.equal(await reanalysis.page.locator('.recording .retry-analysis').count(), 0);
     reanalysis.state.retryGate = deferred();
     releases.push(reanalysis.state.retryGate);
     await reanalysis.page.getByRole('button', { name: 'Reanalyze exam', exact: true }).click();
@@ -243,12 +246,13 @@ async function main() {
     await archived.page.evaluate(() => refreshWorkspace());
     await archived.page.locator('.exam').screenshot({ path: path.join(root, 'target/ui-verification/workspace-reanalysis-mobile.png') });
     assert.equal(await archived.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
-    const chooser = archived.page.waitForEvent('filechooser');
+    let chooserOpened = false;
+    archived.page.on('filechooser', () => { chooserOpened = true; });
     await archived.page.getByRole('button', { name: '重新分析检查', exact: true }).click();
-    await (await chooser).setFiles({ name: 'original.zip', mimeType: 'application/zip', buffer: Buffer.from('synthetic ZIP fixture') });
     await archived.page.locator('.recording .job-state.QUEUED').waitFor();
     assert.equal(archived.state.retryCount, 1);
-    console.log('PASS: Chinese mobile reanalysis selects the original ZIP when no saved package is available.');
+    assert.equal(chooserOpened, false);
+    console.log('PASS: Chinese mobile reanalysis queues without asking for a ZIP when no saved package is available.');
 
     const legacy = await fixture('en-US', 1240, false);
     assert.equal(await legacy.page.locator('.job-file').textContent(), 'File: clinic-upload.zip');

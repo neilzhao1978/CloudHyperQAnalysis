@@ -6,6 +6,7 @@ import com.qcloud.cos.ClientConfig;
 import com.qcloud.cos.auth.BasicCOSCredentials;
 import com.qcloud.cos.http.HttpMethodName;
 import com.qcloud.cos.http.HttpProtocol;
+import com.qcloud.cos.model.GetObjectRequest;
 import com.qcloud.cos.region.Region;
 import jakarta.annotation.PreDestroy;
 import java.net.URI;
@@ -48,6 +49,11 @@ public class CosObjectStore implements ObjectStore {
     public URI downloadUrl(String key, Duration lifetime) {
         return URI.create(client.generatePresignedUrl(settings.bucket(), key,
                 Date.from(Instant.now().plus(lifetime)), HttpMethodName.GET).toString());
+    }
+
+    @Override
+    public void download(String key, Path target) {
+        client.getObject(new GetObjectRequest(settings.bucket(), key), target.toFile());
     }
 
     @Override
