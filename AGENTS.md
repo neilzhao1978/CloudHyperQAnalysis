@@ -6,7 +6,7 @@ This standalone project uses Java 27 and Spring Boot 4.1.1. Application code liv
 
 `upload-agent` is a separate Go module: a Windows service that watches folders on clinic computers and uploads recordings through `/api/jobs` and `/api/pdfs`. Keep its file-name rules and ZIP packaging in step with `ExamMetadataParser`, `RecordingInspector`, and `ZipExtractor`.
 
-`HyperQDesktop` is a whole copy of the packaged HyperQ desktop suite (`Analyzer Stress`, `Analyzer Rest`, `System`, x64); the service runs its analysis CLIs with `-hqlab`, which bypasses the desktop license. The old x86 bundles in `executables/` are unused. `scripts` provides build, startup, and bundle-copy helpers. `docs/workspace.png` shows the UI. Generated build output and the portable JDK are in ignored `target` and `.tools` directories.
+`HyperQDesktop` is a whole copy of the packaged HyperQ desktop suite (`Analyzer Stress`, `Analyzer Rest`, `System`, x64); the service runs its analysis CLIs with `-hqlab`, which bypasses the desktop license. `scripts` provides build, startup, and desktop-copy helpers. `docs/workspace.png` shows the UI. Generated build output and the portable JDK are in ignored `target` and `.tools` directories.
 
 ## Build, Test, and Development Commands
 

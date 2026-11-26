@@ -218,7 +218,7 @@ After all generated files are ready, the worker uploads the BSP, PDF, Excel repo
 
 Report generation uses an off-screen WinForms window and the GUI's print plugin. The PDF contains the GUI summary followed by the Excel report pages, printed together through Microsoft Print to PDF. Keep the Stress recording XML beside its BSP so the report CLI identifies the correct device. Rest rejects a stored “QRS too wide” result when current settings require reanalysis; rerun the analysis under the intended settings rather than automatically retrying. A saved Rest result without heart-rate data leaves that report cell blank rather than printing zero. Report demographics come from the saved analyzer patient data; the application's exam metadata comes from the recording filename.
 
-The former x86 bundles in `executables/` (copied from the StressILSpy and RestILSpy builds by `scripts/copy-analyzers.ps1`) are no longer used by the service or the release.
+The former x86 bundles in `executables/` (copied from the StressILSpy and RestILSpy builds) and their copy and patch scripts were removed; git history keeps them.
 
 Executables remain beside the Java JAR, outside it. Deploy this directory's `HyperQDesktop/` and configuration with the JAR. Each job uses a separate native engine directory for analysis and reporting; processing is serialized. Each process has a ten-minute timeout, child processes are terminated on timeout, and diagnostic output is capped at 1 MB per process log. Successful job directories are removed after uploads and the database transaction complete. Failed directories remain under `data/<job-id>/` for diagnosis; define a retention policy for these recording files. Partial uploads are deleted on failure where COS is reachable.
 

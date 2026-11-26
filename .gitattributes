@@ -1,6 +1,4 @@
 * text=auto
-# Preserve analyzer bundles byte-for-byte so their manifest checksums survive checkout.
-executables/** -text
 # The copied HyperQ desktop suite (scripts/update-desktop.ps1) stays byte-for-byte too.
 HyperQDesktop/** -text
 # cmd.exe needs Windows line endings; README.txt is opened in Notepad.

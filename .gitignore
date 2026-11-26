@@ -8,19 +8,6 @@
 /src/main/resources/application.properties
 /src/main/resources/application-local.*
 /logs/
-/executables/**/log/
-/executables/**/reports/
-/executables/**/licenses/
-/executables/**/log*.txt
-/executables/**/logs/
-/executables/**/*_bsp
-/executables/**/*_vis.xml
-/executables/**/*.ful
-/executables/**/*.pdf
-/executables/**/*.zip
-/executables/**/*.lic
-/executables/**/*.v2c
-/executables/**/*.c2v
 # Runtime data the desktop suite writes beside itself (scripts/update-desktop.ps1 copies none of it).
 /HyperQDesktop/**/[Ll]og/
 /HyperQDesktop/**/[Ll]ogs/
