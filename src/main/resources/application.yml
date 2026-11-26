@@ -32,8 +32,9 @@ app:
   max-zip-entries: 2000
   max-pending-jobs: 100
   worker-enabled: true
-  stress-executable: ${STRESS_EXECUTABLE:./executables/stress/bin/HyperQAnalysisCli.exe}
-  rest-executable: ${REST_EXECUTABLE:./executables/rest/bin/HyperQAnalysisRestCli.exe}
+  # The packaged HyperQ desktop suite, copied whole by scripts/update-desktop.ps1.
+  stress-executable: "${STRESS_EXECUTABLE:./HyperQDesktop/Analyzer Stress/bin/HyperQAnalysisCli.exe}"
+  rest-executable: "${REST_EXECUTABLE:./HyperQDesktop/Analyzer Rest/bin/HyperQAnalysisRestCli.exe}"
   cos:
     region: ${COS_REGION:ap-guangzhou}
     bucket: ${COS_BUCKET:}

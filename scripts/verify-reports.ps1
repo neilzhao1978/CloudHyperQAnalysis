@@ -50,22 +50,25 @@ if (-not (Get-Printer | Where-Object Name -eq 'Microsoft Print to PDF')) { throw
 if ((Get-Service Spooler).Status -ne 'Running') { throw 'The Windows Print Spooler is not running.' }
 
 if (Test-Path -LiteralPath (Join-Path $BundleDirectory 'release-manifest.json')) {
+    # An extracted release: check every packaged file against its manifest.
     $manifest = (Get-Content -LiteralPath (Join-Path $BundleDirectory 'release-manifest.json') -Raw | ConvertFrom-Json).files
-} else {
-    $manifest = Get-Content -LiteralPath (Join-Path $BundleDirectory 'executables/manifest.json') -Raw | ConvertFrom-Json
-}
-foreach ($entry in $manifest) {
-    $bundleFile = Join-Path $BundleDirectory $entry.file
-    if (-not (Test-Path -LiteralPath $bundleFile -PathType Leaf) -or
-            (Get-FileHash -LiteralPath $bundleFile -Algorithm SHA256).Hash -ne $entry.sha256) {
-        throw "Executable bundle checksum mismatch: $($entry.file)"
+    foreach ($entry in $manifest) {
+        $bundleFile = Join-Path $BundleDirectory $entry.file
+        if (-not (Test-Path -LiteralPath $bundleFile -PathType Leaf) -or
+                (Get-FileHash -LiteralPath $bundleFile -Algorithm SHA256).Hash -ne $entry.sha256) {
+            throw "Release package checksum mismatch: $($entry.file)"
+        }
     }
+    Write-Host "Verified $($manifest.Count) release-package checksums."
+} else {
+    # A checkout: the desktop suite is whatever scripts/update-desktop.ps1 copied and git tracks.
+    $changed = @(& git -C $BundleDirectory status --porcelain -- HyperQDesktop)
+    if ($changed.Count) { Write-Warning "HyperQDesktop differs from the committed copy ($($changed.Count) paths)." }
 }
-Write-Host "Verified $($manifest.Count) executable-package checksums."
 
 foreach ($product in @(
-    @{ Type = 'stress'; Bsp = $StressBsp; Exe = 'HyperQReportCli.exe'; Suffix = '-S'; Element = 'HQTrends' },
-    @{ Type = 'rest'; Bsp = $RestBsp; Exe = 'HyperQReportRestCli.exe'; Suffix = '-R'; Element = 'RestHQDatas' }
+    @{ Type = 'stress'; Folder = 'Analyzer Stress'; Bsp = $StressBsp; Exe = 'HyperQReportCli.exe'; Suffix = '-S'; Element = 'HQTrends' },
+    @{ Type = 'rest'; Folder = 'Analyzer Rest'; Bsp = $RestBsp; Exe = 'HyperQReportRestCli.exe'; Suffix = '-R'; Element = 'RestHQDatas' }
 )) {
     $sourceBsp = (Get-Item -LiteralPath $product.Bsp).FullName
     if (-not $sourceBsp.EndsWith('_bsp', [StringComparison]::OrdinalIgnoreCase)) { throw "Expected an _bsp file: $sourceBsp" }
@@ -96,7 +99,7 @@ foreach ($product in @(
         if (Test-Path -LiteralPath "$sourceStem$extension") { Copy-Item -LiteralPath "$sourceStem$extension" -Destination $workingDirectory }
     }
     $copiedBsp = Join-Path $workingDirectory (Split-Path $sourceBsp -Leaf)
-    $executable = Join-Path $BundleDirectory "executables/$($product.Type)/bin/$($product.Exe)"
+    $executable = Join-Path $BundleDirectory "HyperQDesktop/$($product.Folder)/bin/$($product.Exe)"
     $null = Invoke-ReportCli $executable @('--help') $workingDirectory (Join-Path $workingDirectory 'help.log')
     Write-Host "Generating $($product.Type) reports from a temporary saved-test copy..."
     $arguments = @('-force', '-lang', 'cn', '-out', $workingDirectory, $copiedBsp)

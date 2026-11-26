@@ -14,21 +14,16 @@ function Test-ReleaseRequirements {
     }
     foreach ($relative in @(
         'runtime/bin/java.exe', 'app/workflow-api.jar',
-        'executables/stress/bin/HyperQAnalysisCli.exe',
-        'executables/stress/bin/HyperQReportCli.exe',
-        'executables/stress/bin/HyperQAnalysis.exe',
-        'executables/stress/bin/vcruntime140.dll',
-        'executables/stress/bin/msvcp140.dll',
-        'executables/stress/bin/Templates/Sprint_template.xlsx',
-        'executables/stress/config/bsp.properties',
-        'executables/rest/bin/HyperQAnalysisRestCli.exe',
-        'executables/rest/bin/HyperQReportRestCli.exe',
-        'executables/rest/bin/HyperQAnalysisRest.exe',
-        'executables/rest/bin/vcruntime140.dll',
-        'executables/rest/bin/msvcp140.dll',
-        'executables/rest/bin/msvcr100.dll',
-        'executables/rest/bin/Templates/Rprint_template.xlsx',
-        'executables/rest/config/bsp.properties'
+        'HyperQDesktop/Analyzer Stress/bin/HyperQAnalysisCli.exe',
+        'HyperQDesktop/Analyzer Stress/bin/HyperQReportCli.exe',
+        'HyperQDesktop/Analyzer Stress/bin/AlgorithmInterface.dll',
+        'HyperQDesktop/Analyzer Stress/bin/Templates/Sprint_template.xlsx',
+        'HyperQDesktop/Analyzer Stress/Config/bsp.properties',
+        'HyperQDesktop/Analyzer Rest/bin/HyperQAnalysisRestCli.exe',
+        'HyperQDesktop/Analyzer Rest/bin/HyperQReportRestCli.exe',
+        'HyperQDesktop/Analyzer Rest/bin/AlgorithmInterface.dll',
+        'HyperQDesktop/Analyzer Rest/bin/Templates/Rprint_template.xlsx',
+        'HyperQDesktop/Analyzer Rest/Config/bsp.properties'
     )) {
         if (-not (Test-Path -LiteralPath (Join-Path $releaseDirectory $relative) -PathType Leaf)) {
             throw "Package file missing: $relative. Extract the entire ZIP before starting."

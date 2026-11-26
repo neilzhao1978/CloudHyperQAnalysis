@@ -6,7 +6,7 @@ This standalone project uses Java 27 and Spring Boot 4.1.1. Application code liv
 
 `upload-agent` is a separate Go module: a Windows service that watches folders on clinic computers and uploads recordings through `/api/jobs` and `/api/pdfs`. Keep its file-name rules and ZIP packaging in step with `ExamMetadataParser`, `RecordingInspector`, and `ZipExtractor`.
 
-`executables/stress` and `executables/rest` contain complete Windows analyzer bundles. `scripts` provides build, startup, and bundle-copy helpers. `docs/workspace.png` shows the UI. Generated build output and the portable JDK are in ignored `target` and `.tools` directories.
+`HyperQDesktop` is a whole copy of the packaged HyperQ desktop suite (`Analyzer Stress`, `Analyzer Rest`, `System`, x64); the service runs its analysis CLIs with `-hqlab`, which bypasses the desktop license. The old x86 bundles in `executables/` are unused. `scripts` provides build, startup, and bundle-copy helpers. `docs/workspace.png` shows the UI. Generated build output and the portable JDK are in ignored `target` and `.tools` directories.
 
 ## Build, Test, and Development Commands
 
@@ -15,7 +15,7 @@ Run commands from this project directory:
 - `./scripts/maven.ps1 -B -ntp verify`: compile, run tests, and package the application using the portable JDK when available.
 - `./scripts/start.ps1`: launch the packaged application after setting the environment variables documented in `README.md`.
 - `node --check src/main/resources/static/app.js`: check frontend JavaScript syntax.
-- `./scripts/copy-analyzers.ps1`: refresh analyzer bundles from the original StressILSpy and RestILSpy builds and verify file hashes.
+- `./scripts/update-desktop.ps1 [-Source <HyperBio HyperQ Analyzer folder>]`: replace `HyperQDesktop` with a new HyperQDesktop release package (default: the newest one in `..\HyperQDesktop\package`).
 
 ## Coding Style & Naming Conventions
 
@@ -23,7 +23,7 @@ Use four-space indentation in Java, `PascalCase` classes, and `camelCase` member
 
 ## Testing Guidelines
 
-Name tests `*Test.java`. The suite covers authentication, ownership, ZIP safety, processing failures, executable timeouts, waveform paths, and real HTTP startup. Tests use H2 and controlled analyzer/COS substitutes. Validate actual recording analysis separately with a configured license, MySQL database, and COS bucket.
+Name tests `*Test.java`. The suite covers authentication, ownership, ZIP safety, processing failures, executable timeouts, waveform paths, and real HTTP startup. Tests use H2 and controlled analyzer/COS substitutes. Validate actual recording analysis separately with a MySQL database and COS bucket.
 
 ## Commit & Pull Request Guidelines
 
@@ -31,7 +31,7 @@ Use specific imperative subjects, such as `Fix Rest waveform resolution`. Descri
 
 ## Security & Configuration
 
-Keep credentials in environment variables. Do not commit patient recordings, tokens, generated reports, or failed-job data. Preserve private COS access and per-user job authorization. Update executable bundles through the copy script rather than modifying binaries manually.
+Keep credentials in environment variables. Do not commit patient recordings, tokens, generated reports, or failed-job data. Preserve private COS access and per-user job authorization. Update the desktop suite through `scripts/update-desktop.ps1` rather than modifying binaries manually.
 
 Recording XML filenames must follow `patientName-yyyyMMdd-HHmmss-age岁-gender.xml` or `patientName-yyyyMMdd-HHmmss-gender-age岁.xml`, such as `郭四姣-20260930-115403-51岁-女.xml` or `郭四姣-20260930-115403-女-51岁.xml`. Use the filename for exam demographics and preserve its exact stem, including field order. Store COS artifacts under the organization ID and the filename stem.
 

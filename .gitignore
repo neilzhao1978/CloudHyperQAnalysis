@@ -21,6 +21,19 @@
 /executables/**/*.lic
 /executables/**/*.v2c
 /executables/**/*.c2v
+# Runtime data the desktop suite writes beside itself (scripts/update-desktop.ps1 copies none of it).
+/HyperQDesktop/**/[Ll]og/
+/HyperQDesktop/**/[Ll]ogs/
+/HyperQDesktop/**/licenses/
+/HyperQDesktop/**/reports/*
+!/HyperQDesktop/**/reports/.gitkeep
+/HyperQDesktop/**/user.db
+/HyperQDesktop/**/*_bsp
+/HyperQDesktop/**/*_vis.xml
+/HyperQDesktop/**/*.ful
+/HyperQDesktop/**/*.lic
+/HyperQDesktop/**/*.v2c
+/HyperQDesktop/**/*.c2v
 /scripts/release/environment.json
 /upload-agent/data/
 /upload-agent/upload-agent

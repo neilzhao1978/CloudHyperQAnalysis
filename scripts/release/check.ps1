@@ -14,7 +14,7 @@ try {
     & (Join-Path $releaseDirectory 'runtime/bin/java.exe') '-version'
     if ($LASTEXITCODE -ne 0) { throw 'The bundled Java runtime could not start.' }
     Write-Host "PASS: $($manifest.files.Count) package checksums, bundled Java, .NET Framework, Print Spooler, and Microsoft Print to PDF."
-    Write-Host 'Database/COS connectivity and analyzer licensing must also be available when processing recordings.'
+    Write-Host 'Database/COS connectivity must also be available when processing recordings.'
     exit 0
 } catch {
     Write-Host "Check failed: $($_.Exception.Message)" -ForegroundColor Red

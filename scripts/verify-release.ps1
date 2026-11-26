@@ -27,6 +27,8 @@ $javaSocketDirectory = Get-ReleaseJavaSocketDirectory
 if ($LASTEXITCODE -ne 0) { throw 'Release package/Windows checks failed.' }
 $manifest = Get-Content -LiteralPath (Join-Path $releaseDirectory 'release-manifest.json') -Raw | ConvertFrom-Json
 foreach ($entry in $manifest.files) {
+    # The desktop suite's own user manuals (HyperQDesktop/<analyzer>/Help/*.pdf) are product files.
+    if ($entry.file -match '^HyperQDesktop/[^/]+/Help/[^/]+\.pdf$') { continue }
     if ($entry.file -match '(^|/)(data|logs|licenses|reports|pending-pdfs)/|(_bsp|_vis\.xml|\.ful|\.pdf|\.pdb)$' -or
         $entry.file -eq 'config/environment.json') { throw 'Unexpected private/runtime data in release.' }
 }

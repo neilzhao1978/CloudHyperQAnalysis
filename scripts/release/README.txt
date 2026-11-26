@@ -24,10 +24,10 @@ files must use exactly the same filename stem, including field order.
 
 INCLUDED
 - Java 27 runtime, application JAR, web interface, and database migrations.
-- Complete Stress and Rest analysis/report bundles, libraries, native DLLs,
-  language resources, and Excel templates.
-- Signed Microsoft x86 Visual C++ runtime DLLs beside each analyzer; a separate
-  Visual C++ redistributable installation is not needed.
+- The complete HyperQ desktop suite (HyperQDesktop folder: Analyzer Stress,
+  Analyzer Rest, System), x64. The service runs the Stress and Rest analysis and
+  report CLIs from it. Analysis runs need no desktop license and use no license
+  tests.
 - Launchers and package/Windows requirement checks.
 - Windows x64 Upload Agent, installation/uninstallation scripts, and user guide.
 No separate Java, Maven, Node.js, Python, .NET SDK, or Microsoft Excel installation
@@ -36,12 +36,10 @@ used by the launchers; PowerShell 7 is not required.
 
 REMAINING REQUIREMENTS
 - 64-bit Windows 10/11 or Windows Server 2016+ with .NET Framework 4.8 or newer
-  (the analyzers are x86; Windows supplies the Universal C Runtime).
+  (the analyzers are x64).
 - Microsoft Print to PDF enabled and its printer named Microsoft Print to PDF.
   Windows Print Spooler must be running. These Windows components cannot be
   bundled as an application-private runtime with the current report generators.
-- The analyzer's valid license and any required vendor licensing driver or
-  hardware, accessible to the Windows account running the application.
 - A reachable MySQL 8.4+ database and a private Tencent COS bucket. Both can be
   remote: no local MySQL installation is needed when DB_URL points to a server.
   A web browser is needed to use the interface.
@@ -84,7 +82,6 @@ The ZIP also has a SHA-256 sidecar file. check.cmd verifies the immutable packag
 files; local configuration, runtime data, and newly created logs are not included
 in the manifest. Analyzer data/report paths in bsp.properties were made relative
 for this release; algorithm settings and binaries are preserved.
-native-runtime-notices.txt records the Microsoft native runtime versions.
 Development credentials, licenses, patient recordings, generated reports, logs,
 and debug symbols are excluded. Runtime legal notices are under runtime/legal.
 This is a portable application package, not a Windows service installer.

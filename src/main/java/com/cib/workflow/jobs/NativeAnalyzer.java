@@ -27,6 +27,7 @@ public class NativeAnalyzer implements Analyzer {
         // Schiller Stress passes a relative FUL name straight to the native reader.
         // The XML's directory is already unique to this job and keeps that reference valid.
         Path engine = xml.toAbsolutePath().getParent();
+        // -hqlab: the CLIs' internal switch to analyze without checking or consuming a desktop license test.
         List<String> command = new ArrayList<>(List.of(executable.toString(), "-force", "-hqlab", "-lang", "cn", xml.toAbsolutePath().toString()));
         if (type == AnalysisType.REST) {
             try (var files = Files.list(xml.getParent())) {

@@ -1,4 +1,4 @@
-param([string]$JdkDirectory, [string]$VcRuntimeDirectory, [string]$LegacyRuntimeDirectory, [switch]$SkipTests)
+param([string]$JdkDirectory, [switch]$SkipTests)
 $ErrorActionPreference = 'Stop'
 $projectDirectory = Split-Path $PSScriptRoot -Parent
 Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -90,30 +90,23 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Java runtime creation failed.' }
     Copy-Item -LiteralPath (Join-Path $JdkDirectory 'NOTICE') -Destination $runtimeDirectory
 
-    Write-Host 'Verifying and packaging the Windows analyzer bundles...'
-    $analyzerManifest = @(Get-Content -LiteralPath 'executables/manifest.json' -Raw | ConvertFrom-Json)
-    $rootPrefix = $projectDirectory.TrimEnd('\') + '\'
-    foreach ($entry in $analyzerManifest) {
-        if ($entry.file -notmatch '^executables/(stress|rest)/(bin|config)/') {
-            throw "Unexpected analyzer manifest path: $($entry.file)"
+    Write-Host 'Packaging the HyperQ desktop suite (analysis and report CLIs)...'
+    # Only git-tracked files: never runtime logs, licences, recordings or reports left by a local run.
+    $desktopFiles = @(& git -c core.quotepath=off ls-files -z -- HyperQDesktop | ForEach-Object { $_ -split "`0" } |
+        Where-Object { $_ })
+    if ($LASTEXITCODE -ne 0 -or -not $desktopFiles.Count) { throw 'HyperQDesktop is not tracked. Run scripts/update-desktop.ps1 and commit it.' }
+    foreach ($file in $desktopFiles) {
+        if ($file -match '(_bsp|_vis\.xml|\.ful|\.lic|\.v2c|\.c2v)$' -or $file -match '/(log|logs|licenses)/') {
+            throw "Recording, log, or license data is tracked in HyperQDesktop: $file"
         }
-        # Copy only declared bundle assets, never whole live executable directories.
-        if ($entry.file -match '/(log|logs|reports|licenses)/|/log[^/]*\.txt$|\.(pdb|cs|xml|dylib)$') { continue }
-        if ($entry.file -match '(_bsp|_vis\.xml|\.ful|\.pdf|\.zip|\.lic|\.v2c|\.c2v)$' -or
-            ($entry.file -match '\.xlsx$' -and $entry.file -notmatch '/Templates/')) {
-            throw 'Recording, report, or license data appeared in the analyzer manifest.'
-        }
-        $sourceFile = [IO.Path]::GetFullPath((Join-Path $projectDirectory $entry.file))
-        if (-not $sourceFile.StartsWith($rootPrefix, [StringComparison]::OrdinalIgnoreCase)) { throw 'Analyzer path is outside the project.' }
-        if (-not (Test-Path -LiteralPath $sourceFile -PathType Leaf) -or
-            (Get-FileHash -LiteralPath $sourceFile -Algorithm SHA256).Hash -ne $entry.sha256) {
-            throw "Analyzer checksum mismatch: $($entry.file). Refresh using scripts/copy-analyzers.ps1."
-        }
-        $destination = Join-Path $stagingDirectory $entry.file
+        if ($file -match '/\.gitkeep$') { continue }
+        $sourceFile = Join-Path $projectDirectory $file
+        if (-not (Test-Path -LiteralPath $sourceFile -PathType Leaf)) { throw "Tracked desktop file is missing: $file" }
+        $destination = Join-Path $stagingDirectory $file
         New-Item -ItemType Directory -Force -Path (Split-Path $destination -Parent) | Out-Null
         Copy-Item -LiteralPath $sourceFile -Destination $destination
-        if ($entry.file -match '/config/bsp\.properties$') {
-            # CLI inputs and report destinations are explicit; remove this workstation's GUI defaults.
+        if ($file -match '^HyperQDesktop/Analyzer (Stress|Rest)/Config/bsp\.properties$') {
+            # CLI inputs and report destinations are explicit; remove the workstation's GUI defaults.
             $properties = [IO.File]::ReadAllText($destination)
             $properties = [regex]::Replace($properties, '(?m)^FILES_DIRECTORY[^\r\n]*', 'FILES_DIRECTORY .')
             $properties = [regex]::Replace($properties, '(?m)^PDF_DIRECTORY[^\r\n]*', 'PDF_DIRECTORY .')
@@ -121,20 +114,17 @@ try {
         }
     }
     foreach ($product in @(
-        @{ Type = 'stress'; Analysis = 'HyperQAnalysisCli.exe'; Report = 'HyperQReportCli.exe'; Gui = 'HyperQAnalysis.exe'; Template = 'Sprint_template.xlsx' },
-        @{ Type = 'rest'; Analysis = 'HyperQAnalysisRestCli.exe'; Report = 'HyperQReportRestCli.exe'; Gui = 'HyperQAnalysisRest.exe'; Template = 'Rprint_template.xlsx' }
+        @{ Folder = 'Analyzer Stress'; Analysis = 'HyperQAnalysisCli.exe'; Report = 'HyperQReportCli.exe'; Template = 'Sprint_template.xlsx' },
+        @{ Folder = 'Analyzer Rest'; Analysis = 'HyperQAnalysisRestCli.exe'; Report = 'HyperQReportRestCli.exe'; Template = 'Rprint_template.xlsx' }
     )) {
         foreach ($required in @($product.Analysis, "$($product.Analysis).config", $product.Report,
-            "$($product.Report).config", $product.Gui, 'PrintPlugin.dll', 'BSP_Engine_Algorithm.dll',
-            "Templates/$($product.Template)", 'Resources/Resources.cn.lang', '../config/bsp.properties')) {
-            if (-not (Test-Path -LiteralPath (Join-Path $stagingDirectory "executables/$($product.Type)/bin/$required") -PathType Leaf)) {
-                throw "Incomplete $($product.Type) runtime bundle: $required"
+            "$($product.Report).config", 'PrintPlugin.dll', 'AlgorithmInterface.dll',
+            "Templates/$($product.Template)", 'Resources/Resources.cn.lang', '../Config/bsp.properties')) {
+            if (-not (Test-Path -LiteralPath (Join-Path $stagingDirectory "HyperQDesktop/$($product.Folder)/bin/$required") -PathType Leaf)) {
+                throw "Incomplete $($product.Folder) bundle: $required"
             }
         }
     }
-
-    & (Join-Path $PSScriptRoot 'copy-analyzers.ps1') -RuntimeOnly -RuntimeDestination $stagingDirectory `
-        -VcRuntimeDirectory $VcRuntimeDirectory -LegacyRuntimeDirectory $LegacyRuntimeDirectory
 
     $launcherSource = Join-Path $PSScriptRoot 'release'
     New-Item -ItemType Directory -Path (Join-Path $stagingDirectory 'scripts'), (Join-Path $stagingDirectory 'config') | Out-Null
@@ -158,7 +148,7 @@ try {
         builtAt = [DateTimeOffset]::UtcNow.ToString('o')
         testsSkipped = [bool]$SkipTests
         javaVersion = '27'
-        architecture = 'windows-x64 (analyzers: x86)'
+        architecture = 'windows-x64'
         files = $fileManifest
     }
     [IO.File]::WriteAllText((Join-Path $stagingDirectory 'release-manifest.json'),
