@@ -1,7 +1,9 @@
 HyperQ Analysis -- Windows x64 portable release
 
 QUICK START
-1. Extract the entire ZIP into a writable folder. Paths containing spaces and
+1. Extract the entire ZIP into a writable folder with a short path, such as
+   D:\HyperQAnalysis: some analyzer files sit about 140 characters deep and
+   Windows limits full paths to 260 characters. Paths containing spaces and
    Chinese characters are supported. Do not run the app inside the ZIP.
 2. Copy config/environment.example.json to config/environment.json, then fill
    in your database, administrator, and Tencent COS settings. Existing process

@@ -12,7 +12,8 @@ if (-not $H2Jar) {
 $H2Jar = (Get-Item -LiteralPath $H2Jar).FullName
 $expectedHash = ((Get-Content -LiteralPath "$ReleaseZip.sha256" -Raw).Trim() -split '\s+')[0]
 if ((Get-FileHash -LiteralPath $ReleaseZip -Algorithm SHA256).Hash -ne $expectedHash) { throw 'Release ZIP checksum mismatch.' }
-$verificationDirectory = Join-Path $projectDirectory "target/release-verification/$([Guid]::NewGuid())/Portable package 中文 test"
+# Kept short: the package's deepest files must stay under Windows' 260-character path limit.
+$verificationDirectory = Join-Path $projectDirectory "target/rv/$([Guid]::NewGuid().ToString('N').Substring(0, 8))/Portable 中文 test"
 New-Item -ItemType Directory -Path $verificationDirectory -Force | Out-Null
 [IO.Compression.ZipFile]::ExtractToDirectory($ReleaseZip, $verificationDirectory)
 $roots = @(Get-ChildItem -LiteralPath $verificationDirectory -Directory)

@@ -42,7 +42,15 @@ try {
             [IO.Directory]::CreateDirectory($testSocketDirectory) | Out-Null
             $mavenArguments += @("-DargLine=-Djdk.net.unixdomain.tmpdir=`"$testSocketDirectory`"", 'clean', 'verify')
         }
-        & mvn.cmd @mavenArguments *> $buildLog
+        # Prefer Maven on PATH; otherwise use the portable copy in .tools.
+        $maven = (Get-Command mvn.cmd -ErrorAction SilentlyContinue).Source
+        if (-not $maven) {
+            $portableMaven = Get-ChildItem -LiteralPath (Join-Path $projectDirectory '.tools') -Directory -Filter 'apache-maven-*' -ErrorAction SilentlyContinue |
+                Sort-Object Name -Descending | Select-Object -First 1
+            if ($portableMaven) { $maven = Join-Path $portableMaven.FullName 'bin/mvn.cmd' }
+        }
+        if (-not $maven -or -not (Test-Path -LiteralPath $maven)) { throw 'Maven 3.9+ is required: put mvn.cmd on PATH or extract Maven into .tools/apache-maven-*.' }
+        & $maven @mavenArguments *> $buildLog
         if ($LASTEXITCODE -ne 0) { throw "Release build failed. See $buildLog" }
     } finally { $env:JAVA_HOME = $previousJavaHome }
     $jarPath = Join-Path $projectDirectory "target/release-build/workflow-api-$($pom.project.version).jar"
@@ -161,5 +169,5 @@ try {
     Write-Host "Release ZIP: $archivePath"
     Write-Host "Package files: $($fileManifest.Count); ZIP size: $([Math]::Round((Get-Item -LiteralPath $archivePath).Length / 1MB, 1)) MB"
     Write-Host "Unpacked release: $stagingDirectory"
-    Write-Host 'Java/Maven/Excel are not required on the destination. Windows .NET Framework, Print to PDF, licensing, MySQL, and COS remain necessary.'
+    Write-Host 'Java/Maven/Excel are not required on the destination. Windows .NET Framework, Print to PDF, MySQL, and COS remain necessary.'
 } finally { Pop-Location }
