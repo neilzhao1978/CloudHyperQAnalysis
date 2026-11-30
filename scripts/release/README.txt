@@ -64,13 +64,15 @@ exam leaves the queue; other replies are retried automatically. Use HTTPS outsid
 a trusted network. Leave DELIVERY_ENDPOINT empty to keep delivery off.
 
 DATA AND UPGRADES
-WORK_DIRECTORY defaults to ./data and holds pending recordings/source PDFs.
-Completed recordings retain their original upload.zip for the Reanalyze exam
-action. Reanalysis keeps the same exam, replaces generated results after success,
-and queues delivery again once its source PDF is stored. Older exams whose ZIP
-was removed are reanalyzed from their stored XML; recordings that reference
-external .ful waveforms cannot be restored that way. Include retained ZIPs in backups
-and working-directory storage planning.
+WORK_DIRECTORY defaults to ./data and holds recordings being processed and
+source PDFs waiting for their XML. It does not grow with the number of
+recordings: each recording's original upload.zip is archived in COS, and the
+local folder is deleted once the job succeeds. Failed recordings keep their local
+folder for 30 days (app.local-cleanup.failed-retention), then it is archived and
+deleted too. An hourly sweep also removes leftovers, including the folders of
+recordings finished by earlier versions. Retry and Reanalyze exam download the
+archived ZIP when it is needed. Reanalysis keeps the same exam, replaces generated
+results after success, and queues delivery again once its source PDF is stored.
 Keep that directory and the database across restarts/upgrades. To upgrade, extract
 the new ZIP to a new folder, use the same deployment environment or copy your
 private config/environment.json, and set WORK_DIRECTORY to the previous absolute

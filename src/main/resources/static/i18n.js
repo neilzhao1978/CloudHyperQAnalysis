@@ -304,6 +304,7 @@ const I18n = (() => {
     'This exam already has an XML recording. Upload the XML without selecting an existing exam.': '此检查已有 XML 记录。上传 XML 时请勿选择已有检查。',
     'An identical XML belongs to another exam. Select that exam or use automatic matching.': '相同 XML 已属于另一次检查。请选择该检查或使用自动匹配。',
     'Saved ZIP is unavailable. Upload the original ZIP again to retry.': '本地原始 ZIP 已不存在，请重新上传原始 ZIP 以重试。',
+    'The saved recording ZIP is unavailable. Upload the original ZIP again.': '已保存的原始记录 ZIP 不存在，请重新上传原始 ZIP。',
     'Processing was interrupted by a service restart.': '服务重启中断了处理。',
     'Processing was interrupted by a service restart. Submit the ZIP again.': '服务重启中断了处理，请重新提交 ZIP 文件。',
     'A later recording of the same type was kept for this exam.': '此次检查已保留同类型且时间较晚的记录。',

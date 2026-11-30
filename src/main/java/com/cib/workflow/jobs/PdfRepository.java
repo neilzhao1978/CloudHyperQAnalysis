@@ -19,7 +19,9 @@ import java.util.Set;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Repository
 public class PdfRepository {
@@ -32,9 +34,11 @@ public class PdfRepository {
     private final JdbcTemplate db;
     private final JobRepository jobs;
     private final ExamQueueRepository queue;
+    private final TransactionTemplate transaction;
 
-    public PdfRepository(JdbcTemplate db, JobRepository jobs, ExamQueueRepository queue) {
-        this.db = db; this.jobs = jobs; this.queue = queue;
+    public PdfRepository(JdbcTemplate db, JobRepository jobs, ExamQueueRepository queue,
+                         PlatformTransactionManager transactions) {
+        this.db = db; this.jobs = jobs; this.queue = queue; this.transaction = new TransactionTemplate(transactions);
     }
 
     @Transactional
@@ -113,14 +117,15 @@ public class PdfRepository {
                 + "ORDER BY v.created_at LIMIT 100", String.class, Timestamp.from(Instant.now()));
     }
 
-    @Transactional
     public Optional<UploadPlan> claim(String id) {
-        return claim(lock(id), false);
+        String examId = db.queryForObject("SELECT exam_id FROM uploaded_pdf WHERE id = ?", String.class, id);
+        return withExamLocked(examId, () -> claim(load(id), false));
     }
 
-    @Transactional
     public Optional<UploadPlan> claimVersion(String versionId) {
-        return claim(lockVersion(versionId), true);
+        String examId = db.queryForObject("SELECT p.exam_id FROM uploaded_pdf_version v JOIN uploaded_pdf p ON p.id = v.pdf_id "
+                + "WHERE v.version_id = ?", String.class, versionId);
+        return withExamLocked(examId, () -> claim(version(versionId), true));
     }
 
     private Optional<UploadPlan> claim(PdfUpload pdf, boolean history) {
@@ -147,58 +152,63 @@ public class PdfRepository {
         return Optional.of(new UploadPlan(pdf, match.id(), key));
     }
 
-    @Transactional
     public boolean complete(UploadPlan plan, String url) {
-        PdfUpload pdf = lock(plan.pdf().id());
-        if (!pdf.stagingId().equals(plan.pdf().stagingId())) {
-            var version = lockVersion(plan.pdf().stagingId());
-            if (!matchesPlan(version, plan)) { jobs.queueCleanup(List.of(plan.key())); return false; }
-            db.update("UPDATE uploaded_pdf_version SET status = 'STORED',attempt_key = NULL,error_message = NULL, "
-                            + "object_key = ?,object_url = ? WHERE version_id = ?", plan.key(), url, version.stagingId());
+        return withExamLocked(plan.pdf().examId(), () -> {
+            PdfUpload pdf = load(plan.pdf().id());
+            if (!pdf.stagingId().equals(plan.pdf().stagingId())) {
+                var version = version(plan.pdf().stagingId());
+                if (!matchesPlan(version, plan)) { jobs.queueCleanup(List.of(plan.key())); return false; }
+                db.update("UPDATE uploaded_pdf_version SET status = 'STORED',attempt_key = NULL,error_message = NULL, "
+                                + "object_key = ?,object_url = ? WHERE version_id = ?", plan.key(), url, version.stagingId());
+                return true;
+            }
+            if (!matchesPlan(pdf, plan)) {
+                jobs.queueCleanup(List.of(plan.key()));
+                return false;
+            }
+            db.update("INSERT INTO exam_artifact(id,job_id,exam_id,kind,file_name,object_key,object_url,size_bytes) "
+                            + "VALUES (?,?,?,?,?,?,?,?)", pdf.id(), plan.jobId(), pdf.examId(), "INPUT", pdf.fileName(),
+                    plan.key(), url, pdf.sizeBytes());
+            db.update("UPDATE uploaded_pdf SET status = 'STORED', attempt_key = NULL, error_message = NULL WHERE id = ?", pdf.id());
+            queue.enqueueForDeliveryIfReady(pdf.examId());
             return true;
-        }
-        if (!matchesPlan(pdf, plan)) {
-            jobs.queueCleanup(List.of(plan.key()));
-            return false;
-        }
-        db.update("INSERT INTO exam_artifact(id,job_id,exam_id,kind,file_name,object_key,object_url,size_bytes) "
-                        + "VALUES (?,?,?,?,?,?,?,?)", pdf.id(), plan.jobId(), pdf.examId(), "INPUT", pdf.fileName(),
-                plan.key(), url, pdf.sizeBytes());
-        db.update("UPDATE uploaded_pdf SET status = 'STORED', attempt_key = NULL, error_message = NULL WHERE id = ?", pdf.id());
-        queue.enqueueForDeliveryIfReady(pdf.examId());
-        return true;
+        });
     }
 
-    @Transactional
     public void failed(UploadPlan plan) {
-        PdfUpload pdf = lock(plan.pdf().id());
-        jobs.queueCleanup(List.of(plan.key()));
-        if (!pdf.stagingId().equals(plan.pdf().stagingId())) {
-            var version = lockVersion(plan.pdf().stagingId());
-            if (matchesPlan(version, plan)) {
-                db.update("UPDATE uploaded_pdf_version SET status = 'RETRY',attempt_key = NULL,retry_at = ?,error_message = ? "
-                                + "WHERE version_id = ?", Timestamp.from(Instant.now().plusSeconds(30)),
-                        "PDF storage failed. The local file is saved and will retry automatically.", version.stagingId());
+        withExamLocked(plan.pdf().examId(), () -> {
+            PdfUpload pdf = load(plan.pdf().id());
+            jobs.queueCleanup(List.of(plan.key()));
+            if (!pdf.stagingId().equals(plan.pdf().stagingId())) {
+                var version = version(plan.pdf().stagingId());
+                if (matchesPlan(version, plan)) {
+                    db.update("UPDATE uploaded_pdf_version SET status = 'RETRY',attempt_key = NULL,retry_at = ?,error_message = ? "
+                                    + "WHERE version_id = ?", Timestamp.from(Instant.now().plusSeconds(30)),
+                            "PDF storage failed. The local file is saved and will retry automatically.", version.stagingId());
+                }
+                return null;
             }
-            return;
-        }
-        if ("UPLOADING".equals(pdf.status()) && plan.key().equals(pdf.attemptKey())) {
-            db.update("UPDATE uploaded_pdf SET status = 'RETRY', attempt_key = NULL, retry_at = ?, error_message = ? WHERE id = ?",
-                    Timestamp.from(Instant.now().plusSeconds(30)), "PDF storage failed. The local file is saved and will retry automatically.", pdf.id());
-        }
+            if ("UPLOADING".equals(pdf.status()) && plan.key().equals(pdf.attemptKey())) {
+                db.update("UPDATE uploaded_pdf SET status = 'RETRY', attempt_key = NULL, retry_at = ?, error_message = ? WHERE id = ?",
+                        Timestamp.from(Instant.now().plusSeconds(30)), "PDF storage failed. The local file is saved and will retry automatically.", pdf.id());
+            }
+            return null;
+        });
     }
 
     @Transactional
     public void recoverInterrupted() {
         for (var interrupted : db.query(SELECT + "WHERE p.status = 'UPLOADING'", this::map)) {
-            var pdf = lock(interrupted.id());
+            lockExam(interrupted.examId());
+            var pdf = load(interrupted.id());
             if (!pdf.status().equals("UPLOADING")) continue;
             if (pdf.attemptKey() != null) jobs.queueCleanup(List.of(pdf.attemptKey()));
             db.update("UPDATE uploaded_pdf SET status = 'RETRY', attempt_key = NULL, retry_at = NULL, error_message = ? WHERE id = ?",
                     "PDF storage was interrupted and will retry automatically.", pdf.id());
         }
         for (var interrupted : db.query(HISTORY + "WHERE v.status = 'UPLOADING'", this::map)) {
-            var version = lockVersion(interrupted.stagingId());
+            lockExam(interrupted.examId());
+            var version = version(interrupted.stagingId());
             if (!version.status().equals("UPLOADING")) continue;
             if (version.attemptKey() != null) jobs.queueCleanup(List.of(version.attemptKey()));
             db.update("UPDATE uploaded_pdf_version SET status = 'RETRY',attempt_key = NULL,retry_at = NULL,error_message = ? "
@@ -240,15 +250,29 @@ public class PdfRepository {
         return "UPLOADING".equals(pdf.status()) && plan.key().equals(pdf.attemptKey()) && plan.jobId().equals(pdf.jobId());
     }
 
-    private PdfUpload lockVersion(String versionId) {
-        String id = db.queryForObject("SELECT pdf_id FROM uploaded_pdf_version WHERE version_id = ?", String.class, versionId);
-        lock(id);
+    private PdfUpload version(String versionId) {
         return db.query(HISTORY + "WHERE v.version_id = ?", this::map, versionId).getFirst();
     }
 
-    private PdfUpload lock(String id) {
-        db.queryForObject("SELECT e.id FROM exam e JOIN uploaded_pdf p ON p.exam_id = e.id WHERE p.id = ? FOR UPDATE", String.class, id);
+    private PdfUpload load(String id) {
         return db.query(SELECT + "WHERE p.id = ?", this::map, id).getFirst();
+    }
+
+    // Lock order matches JobRepository: the exam, then its PDF and job rows.
+    private void lockExam(String examId) {
+        db.queryForObject("SELECT id FROM exam WHERE id = ? FOR UPDATE", String.class, examId);
+    }
+
+    /**
+     * Runs work in a transaction whose first statement takes the exam lock, so its snapshot
+     * includes everything committed before the lock was granted. A PDF's exam_id never changes,
+     * so callers read it before the transaction starts.
+     */
+    private <T> T withExamLocked(String examId, java.util.function.Supplier<T> work) {
+        return transaction.execute(status -> {
+            lockExam(examId);
+            return work.get();
+        });
     }
 
     private PdfUpload map(ResultSet rs, int row) throws SQLException {

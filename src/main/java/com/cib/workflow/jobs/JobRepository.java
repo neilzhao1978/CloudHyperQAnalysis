@@ -19,7 +19,9 @@ import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Repository
 public class JobRepository {
@@ -33,7 +35,10 @@ public class JobRepository {
             + "WHERE j.exam_id = e.id AND j.status = 'DISCARDED')";
     private final JdbcTemplate db;
     private final ExamQueueRepository queue;
-    public JobRepository(JdbcTemplate db, ExamQueueRepository queue) { this.db = db; this.queue = queue; }
+    private final TransactionTemplate transaction;
+    public JobRepository(JdbcTemplate db, ExamQueueRepository queue, PlatformTransactionManager transactions) {
+        this.db = db; this.queue = queue; this.transaction = new TransactionTemplate(transactions);
+    }
 
     @Transactional
     public String insert(String id, String username, String originalName, AnalysisType type, AnalysisType detected,
@@ -176,7 +181,7 @@ public class JobRepository {
                 + "AND (retry_at IS NULL OR retry_at <= ?) ORDER BY created_at, id LIMIT 1", this::mapJob, Timestamp.from(Instant.now()));
         if (jobs.isEmpty()) return Optional.empty();
         Job job = jobs.getFirst();
-        lockExamForJob(job.id());
+        lockExam(job.examId());
         return db.update("UPDATE analysis_job SET status = 'RUNNING', attempt_count = attempt_count + 1, retry_at = NULL "
                 + "WHERE id = ? AND status IN ('QUEUED','RETRY')", job.id()) == 1
                 ? db.query("SELECT * FROM analysis_job WHERE id = ?", this::mapJob, job.id()).stream().findFirst() : Optional.empty();
@@ -187,18 +192,19 @@ public class JobRepository {
             fail(id, "Processing was interrupted by a service restart.");
         }
     }
-    @Transactional
     public boolean detected(String id, AnalysisType type) {
-        String examId = lockExamForJob(id);
-        if (db.update("UPDATE analysis_job SET analysis_type = ? WHERE id = ? AND status = 'RUNNING'", type.name(), id) == 0) {
-            return false;
-        }
-        refreshExamType(examId);
-        return true;
+        return withExamLocked(id, examId -> {
+            if (db.update("UPDATE analysis_job SET analysis_type = ? WHERE id = ? AND status = 'RUNNING'", type.name(), id) == 0) {
+                return false;
+            }
+            refreshExamType(examId);
+            return true;
+        });
     }
-    @Transactional
     public boolean complete(String id, List<StoredArtifact> artifacts) {
-        String examId = lockExamForJob(id);
+        return withExamLocked(id, examId -> publish(id, examId, artifacts));
+    }
+    private boolean publish(String id, String examId, List<StoredArtifact> artifacts) {
         if (!isRunning(id)) return false;
         // Publish one current result set atomically; failed attempts keep the previous files.
         queueCleanup(db.queryForList("SELECT object_key FROM exam_artifact WHERE job_id = ? AND kind = 'OUTPUT'", String.class, id));
@@ -212,9 +218,22 @@ public class JobRepository {
         queue.enqueueForDeliveryIfReady(examId);
         return true;
     }
-    private String lockExamForJob(String id) {
-        return db.queryForObject("SELECT e.id FROM exam e JOIN analysis_job j ON j.exam_id = e.id "
-                + "WHERE j.id = ? FOR UPDATE", String.class, id);
+    /**
+     * Runs work in a transaction that holds the job's exam lock. Every transaction locks the exam
+     * before its job or PDF rows: inserting an artifact or linking a PDF takes a shared foreign-key
+     * lock on the job row, so locking the job first deadlocks with the source-PDF store. A job's
+     * exam_id never changes, so it is read before the transaction starts; a plain read inside it
+     * would fix the snapshot before the lock is held and hide work committed while waiting.
+     */
+    private <T> T withExamLocked(String jobId, java.util.function.Function<String, T> work) {
+        String examId = db.queryForObject("SELECT exam_id FROM analysis_job WHERE id = ?", String.class, jobId);
+        return transaction.execute(status -> {
+            lockExam(examId);
+            return work.apply(examId);
+        });
+    }
+    private void lockExam(String examId) {
+        db.queryForObject("SELECT id FROM exam WHERE id = ? FOR UPDATE", String.class, examId);
     }
     public boolean isRunning(String id) {
         return db.queryForObject("SELECT COUNT(*) FROM analysis_job WHERE id = ? AND status = 'RUNNING'", Long.class, id) == 1;
@@ -222,24 +241,26 @@ public class JobRepository {
     public void recordAnalysisDuration(String id, long durationMs) {
         db.update("UPDATE analysis_job SET analysis_duration_ms = COALESCE(analysis_duration_ms, 0) + ? WHERE id = ?", durationMs, id);
     }
-    @Transactional
     public void fail(String id, String reason) {
-        lockExamForJob(id);
-        int attempts = db.queryForObject("SELECT attempt_count FROM analysis_job WHERE id = ?", Integer.class, id);
-        boolean retry = attempts < MAX_ATTEMPTS;
-        db.update("UPDATE analysis_job SET status = ?, finished_at = ?, retry_at = ?, error_message = ? WHERE id = ? "
-                        + "AND status IN ('QUEUED', 'RUNNING')", retry ? "RETRY" : "FAILED",
-                retry ? null : Timestamp.from(Instant.now()), retry ? Timestamp.from(Instant.now().plusSeconds(30)) : null,
-                reason.substring(0, Math.min(reason.length(), 1000)), id);
+        withExamLocked(id, examId -> {
+            int attempts = db.queryForObject("SELECT attempt_count FROM analysis_job WHERE id = ?", Integer.class, id);
+            boolean retry = attempts < MAX_ATTEMPTS;
+            db.update("UPDATE analysis_job SET status = ?, finished_at = ?, retry_at = ?, error_message = ? WHERE id = ? "
+                            + "AND status IN ('QUEUED', 'RUNNING')", retry ? "RETRY" : "FAILED",
+                    retry ? null : Timestamp.from(Instant.now()), retry ? Timestamp.from(Instant.now().plusSeconds(30)) : null,
+                    reason.substring(0, Math.min(reason.length(), 1000)), id);
+            return null;
+        });
     }
-    @Transactional
     public void retry(String id) {
-        lockExamForJob(id);
-        String status = db.queryForObject("SELECT status FROM analysis_job WHERE id = ?", String.class, id);
-        if (List.of("QUEUED", "RUNNING", "RETRY").contains(status)) return;
-        if (!status.equals("FAILED")) throw new ApiException(HttpStatus.CONFLICT, "Only failed recordings can be retried.");
-        db.update("UPDATE analysis_job SET status = 'QUEUED', attempt_count = 0, retry_at = NULL, "
-                + "finished_at = NULL, error_message = NULL, analysis_duration_ms = NULL WHERE id = ?", id);
+        withExamLocked(id, examId -> {
+            String status = db.queryForObject("SELECT status FROM analysis_job WHERE id = ?", String.class, id);
+            if (List.of("QUEUED", "RUNNING", "RETRY").contains(status)) return null;
+            if (!status.equals("FAILED")) throw new ApiException(HttpStatus.CONFLICT, "Only failed recordings can be retried.");
+            db.update("UPDATE analysis_job SET status = 'QUEUED', attempt_count = 0, retry_at = NULL, "
+                    + "finished_at = NULL, error_message = NULL, analysis_duration_ms = NULL WHERE id = ?", id);
+            return null;
+        });
     }
     public List<CleanupArtifact> pendingCleanup() {
         return db.query("SELECT id, object_key FROM artifact_cleanup LIMIT 100",
@@ -249,20 +270,43 @@ public class JobRepository {
         return db.queryForObject("SELECT COUNT(*) FROM analysis_job WHERE id = ? AND input_fingerprint = ?",
                 Integer.class, id, fingerprint) == 1;
     }
-    @Transactional
     public void reanalyze(String id) {
-        String examId = lockExamForJob(id);
-        String status = db.queryForObject("SELECT status FROM analysis_job WHERE id = ?", String.class, id);
-        if (List.of("QUEUED", "RUNNING", "RETRY").contains(status)) return;
-        if (!List.of("SUCCEEDED", "FAILED").contains(status)) {
-            throw new ApiException(HttpStatus.CONFLICT, "Only completed or failed recordings can be reanalyzed.");
-        }
-        db.update("DELETE FROM exam_queue WHERE exam_id = ?", examId);
-        db.update("UPDATE exam SET completed_at = NULL WHERE id = ?", examId);
-        db.update("UPDATE analysis_job SET status = 'QUEUED', attempt_count = 0, retry_at = NULL, "
-                + "finished_at = NULL, error_message = NULL, analysis_duration_ms = NULL WHERE id = ?", id);
+        withExamLocked(id, examId -> {
+            String status = db.queryForObject("SELECT status FROM analysis_job WHERE id = ?", String.class, id);
+            if (List.of("QUEUED", "RUNNING", "RETRY").contains(status)) return null;
+            if (!List.of("SUCCEEDED", "FAILED").contains(status)) {
+                throw new ApiException(HttpStatus.CONFLICT, "Only completed or failed recordings can be reanalyzed.");
+            }
+            db.update("DELETE FROM exam_queue WHERE exam_id = ?", examId);
+            db.update("UPDATE exam SET completed_at = NULL WHERE id = ?", examId);
+            db.update("UPDATE analysis_job SET status = 'QUEUED', attempt_count = 0, retry_at = NULL, "
+                    + "finished_at = NULL, error_message = NULL, analysis_duration_ms = NULL WHERE id = ?", id);
+            return null;
+        });
     }
     public void cleaned(String id) { db.update("DELETE FROM artifact_cleanup WHERE id = ?", id); }
+    public Optional<String> packageKey(String id) {
+        return db.queryForList("SELECT package_object_key FROM analysis_job WHERE id = ? AND package_object_key IS NOT NULL",
+                String.class, id).stream().findFirst();
+    }
+    public Map<String, String> packageKeys(List<String> jobIds) {
+        if (jobIds.isEmpty()) return Map.of();
+        return db.query("SELECT id, package_object_key FROM analysis_job WHERE package_object_key IS NOT NULL AND id IN ("
+                        + placeholders(jobIds.size()) + ")", (rs, n) -> Map.entry(rs.getString("id"), rs.getString("package_object_key")),
+                jobIds.toArray()).stream().collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+    }
+    public void setPackageKey(String id, String key) {
+        db.update("UPDATE analysis_job SET package_object_key = ? WHERE id = ?", key, id);
+    }
+    public Optional<LocalState> localState(String id) {
+        return db.query("SELECT status, finished_at, package_object_key FROM analysis_job WHERE id = ?", (rs, n) -> {
+            Timestamp finished = rs.getTimestamp("finished_at");
+            return new LocalState(rs.getString("status"), finished == null ? null : finished.toInstant(),
+                    rs.getString("package_object_key"));
+        }, id).stream().findFirst();
+    }
+    /** What work-directory cleanup needs to know about a job. */
+    public record LocalState(String status, Instant finishedAt, String packageKey) { }
     @Transactional
     public void queueCleanup(List<String> keys) {
         for (String key : keys) {

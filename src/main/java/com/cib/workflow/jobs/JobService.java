@@ -30,14 +30,29 @@ public class JobService {
     private final PdfService pdfs;
     private final ExamUploadAccess access;
     private final ExamDeliveryRepository deliveries;
+    private final JobPackages packages;
     public JobService(JobRepository jobs, AppProperties properties, ObjectStore storage,
                       ZipExtractor zip, ExamMetadataParser metadataParser, RecordingInspector inspector,
                       ArtifactCleanup cleanup, PdfService pdfs, ExamUploadAccess access,
-                      ExamDeliveryRepository deliveries) {
+                      ExamDeliveryRepository deliveries, JobPackages packages) {
         this.jobs = jobs; this.properties = properties; this.storage = storage;
         this.zip = zip; this.metadataParser = metadataParser; this.inspector = inspector;
         this.cleanup = cleanup;
         this.pdfs = pdfs; this.access = access; this.deliveries = deliveries;
+        this.packages = packages;
+    }
+
+    /**
+     * Removes a finished job's local folder when the predicate still holds. Synchronized with
+     * retry and reanalysis, which put a ZIP back in that folder before queueing the job.
+     * The only copy of a ZIP is never removed: it must be archived in COS first.
+     */
+    public synchronized boolean discardLocal(String id, Predicate<JobRepository.LocalState> removable) throws IOException {
+        var state = jobs.localState(id);
+        if (state.isEmpty() || !removable.test(state.get())) return false;
+        if (state.get().packageKey() == null && Files.isRegularFile(savedArchive(id))) return false;
+        deleteDirectory(packages.directory(id));
+        return true;
     }
 
     public synchronized JobView submit(Identity user, AnalysisType type, String examId, String requestedOrgId,
@@ -105,8 +120,8 @@ public class JobService {
         var job = owned(id, user);
         if (List.of("QUEUED", "RUNNING", "RETRY").contains(job.status())) return get(id, user);
         if (!job.status().equals("FAILED")) throw new ApiException(HttpStatus.CONFLICT, "Only failed recordings can be retried.");
-        Path archive = properties.workDirectory().toAbsolutePath().normalize().resolve(id).resolve("upload.zip");
-        if (!Files.isRegularFile(archive)) throw new ApiException(HttpStatus.CONFLICT,
+        // The worker downloads a ZIP archived in COS when the local copy was cleaned up.
+        if (!packages.available(id, jobs.packageKey(id).orElse(null))) throw new ApiException(HttpStatus.CONFLICT,
                 "Saved ZIP is unavailable. Upload the original ZIP again to retry.");
         requireQueueCapacity();
         jobs.retry(id);
@@ -146,7 +161,7 @@ public class JobService {
                 deleteDirectory(staging);
             }
         }
-        if (!Files.isRegularFile(archive)) restoreFromStoredXml(id, archive);
+        if (!packages.available(id, jobs.packageKey(id).orElse(null))) restoreFromStoredXml(id, archive);
         jobs.reanalyze(id);
         return get(id, user);
     }
@@ -190,9 +205,7 @@ public class JobService {
             deleteDirectory(staging);
         }
     }
-    private Path savedArchive(String id) {
-        return properties.workDirectory().toAbsolutePath().normalize().resolve(id).resolve("upload.zip");
-    }
+    private Path savedArchive(String id) { return packages.localArchive(id); }
     public List<JobRepository.Job> list(Identity user) { return jobs.list(user.username(), user.orgId(), user.admin()); }
     public List<JobRepository.Exam> exams(Identity user) { return jobs.exams(user.username(), user.orgId(), user.admin()); }
 
@@ -214,11 +227,12 @@ public class JobService {
         var recordings = jobs.recordingsForExams(recent.stream().map(JobRepository.Exam::id).toList(),
                 user.username(), user.orgId(), user.admin());
         var artifacts = jobs.artifactsForJobs(recordings.stream().map(JobRepository.Job::id).toList());
+        var packageKeys = jobs.packageKeys(recordings.stream().map(JobRepository.Job::id).toList());
         var accessiblePdfs = pdfs.accessibleIds(artifacts.values().stream().flatMap(List::stream)
                 .filter(a -> a.kind().equals("INPUT") && !isXml(a)).map(JobRepository.Artifact::id).toList(), user);
         var grouped = recordings.stream().collect(Collectors.groupingBy(JobRepository.Job::examId,
-                Collectors.mapping(job -> view(job, artifacts.getOrDefault(job.id(), List.of()), accessiblePdfs::contains),
-                        Collectors.toList())));
+                Collectors.mapping(job -> view(job, artifacts.getOrDefault(job.id(), List.of()), accessiblePdfs::contains,
+                        packageKeys.get(job.id())), Collectors.toList())));
         var delivery = deliveries.states(recent.stream().map(JobRepository.Exam::id).toList());
         return recent.stream().map(exam -> new ExamView(exam, grouped.getOrDefault(exam.id(), List.of()),
                 delivery.get(exam.id()))).toList();
@@ -227,12 +241,13 @@ public class JobService {
     public JobView get(String id, Identity user) {
         var job = owned(id, user);
         var artifacts = jobs.artifacts(id);
-        return view(job, artifacts, artifactId -> pdfs.canAccess(artifactId, user));
+        return view(job, artifacts, artifactId -> pdfs.canAccess(artifactId, user), jobs.packageKey(id).orElse(null));
     }
-    private JobView view(JobRepository.Job job, List<JobRepository.Artifact> artifacts, Predicate<String> pdfAccess) {
+    private JobView view(JobRepository.Job job, List<JobRepository.Artifact> artifacts, Predicate<String> pdfAccess,
+                         String packageKey) {
         return new JobView(job, artifacts.stream().filter(a -> a.kind().equals("INPUT")
                         && (isXml(a) || pdfAccess.test(a.id()))).toList(),
-                artifacts.stream().filter(a -> a.kind().equals("OUTPUT")).toList(), Files.isRegularFile(savedArchive(job.id())));
+                artifacts.stream().filter(a -> a.kind().equals("OUTPUT")).toList(), packages.available(job.id(), packageKey));
     }
     public java.net.URI download(String id, String artifactId, String kind, Identity user) {
         owned(id, user);
@@ -255,7 +270,7 @@ public class JobService {
     private boolean isXml(JobRepository.Artifact artifact) {
         return artifact.fileName().toLowerCase(java.util.Locale.ROOT).endsWith(".xml");
     }
-    static void deleteDirectory(Path directory) throws IOException {
+    public static void deleteDirectory(Path directory) throws IOException {
         if (!Files.exists(directory)) return;
         try (var paths = Files.walk(directory)) {
             for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) Files.deleteIfExists(path);

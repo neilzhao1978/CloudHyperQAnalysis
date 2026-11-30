@@ -14,17 +14,20 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.function.LongSupplier;
+import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.event.EventListener;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 @Component
 public class JobWorker {
     private static final Logger LOG = LoggerFactory.getLogger(JobWorker.class);
+    static final int LOCK_CONFLICT_ATTEMPTS = 3;
     private final JobRepository jobs;
     private final AppProperties properties;
     private final ZipExtractor zip;
@@ -32,6 +35,8 @@ public class JobWorker {
     private final Analyzer analyzer;
     private final ObjectStore storage;
     private final ArtifactCleanup cleanup;
+    private final JobPackages packages;
+    private final WorkDirectoryCleanup localCleanup;
     private final LongSupplier nanoTime;
     private volatile boolean ready;
     private FileChannel lockChannel;
@@ -39,16 +44,18 @@ public class JobWorker {
 
     @Autowired
     public JobWorker(JobRepository jobs, AppProperties properties, ZipExtractor zip,
-                     RecordingInspector inspector, Analyzer analyzer, ObjectStore storage, ArtifactCleanup cleanup) {
-        this(jobs, properties, zip, inspector, analyzer, storage, cleanup, System::nanoTime);
+                     RecordingInspector inspector, Analyzer analyzer, ObjectStore storage, ArtifactCleanup cleanup,
+                     JobPackages packages, WorkDirectoryCleanup localCleanup) {
+        this(jobs, properties, zip, inspector, analyzer, storage, cleanup, packages, localCleanup, System::nanoTime);
     }
 
     public JobWorker(JobRepository jobs, AppProperties properties, ZipExtractor zip,
                      RecordingInspector inspector, Analyzer analyzer, ObjectStore storage, ArtifactCleanup cleanup,
-                     LongSupplier nanoTime) {
+                     JobPackages packages, WorkDirectoryCleanup localCleanup, LongSupplier nanoTime) {
         this.jobs = jobs; this.properties = properties; this.zip = zip;
         this.inspector = inspector; this.analyzer = analyzer; this.storage = storage;
         this.cleanup = cleanup;
+        this.packages = packages; this.localCleanup = localCleanup;
         this.nanoTime = nanoTime;
     }
 
@@ -67,7 +74,9 @@ public class JobWorker {
     public void tick() {
         if (ready) {
             cleanup.run();
-            jobs.claimNext().ifPresent(this::process);
+            retryingLockConflicts(jobs::claimNext).ifPresent(this::process);
+            // Same thread as processing, so a sweep never touches a job folder in use.
+            localCleanup.sweepIfDue();
         }
     }
 
@@ -80,12 +89,16 @@ public class JobWorker {
             if (!jobs.isRunning(job.id())) return;
             // A retry starts from the retained ZIP, not partial files from the previous attempt.
             JobService.deleteDirectory(directory.resolve("input"));
+            // A finished job's local ZIP may have been cleaned up; fetch the copy archived in COS.
+            if (!packages.restoreLocal(job.id())) {
+                throw new InvalidPackageException("The saved recording ZIP is unavailable. Upload the original ZIP again.");
+            }
             Path xml = zip.extract(directory.resolve("upload.zip"), directory.resolve("input"));
             AnalysisType detected = inspector.inspect(xml, directory.resolve("input"));
             if (job.requestedType() != AnalysisType.AUTO && job.requestedType() != detected) {
                 throw new InvalidPackageException("Selected analysis type does not match the recording XML. Use automatic detection or the correct type.");
             }
-            if (!jobs.detected(job.id(), detected)) return;
+            if (!retryingLockConflicts(() -> jobs.detected(job.id(), detected))) return;
             List<Path> outputs;
             long analysisStart = nanoTime.getAsLong();
             try {
@@ -116,7 +129,7 @@ public class JobWorker {
                 String url = storage.upload(key, output);
                 stored.add(new JobRepository.StoredArtifact(output.getFileName().toString(), key, url, Files.size(output)));
             }
-            persisted = jobs.complete(job.id(), stored);
+            persisted = retryingLockConflicts(() -> jobs.complete(job.id(), stored));
         } catch (Exception e) {
             if (e instanceof InterruptedException) Thread.currentThread().interrupt();
             String reason = e instanceof InvalidPackageException || e instanceof AnalyzerException ? e.getMessage()
@@ -128,7 +141,7 @@ public class JobWorker {
                 e.printStackTrace(new java.io.PrintWriter(details));
                 Files.writeString(directory.resolve("attempts/failure-" + attemptLogId + ".log"), details.toString());
             } catch (IOException logFailure) { LOG.warn("Could not save failure details for job {}", job.id()); }
-            jobs.fail(job.id(), reason);
+            retryingLockConflicts(() -> { jobs.fail(job.id(), reason); return null; });
         } finally {
             for (String logName : List.of("analyzer.log", "report.log")) {
                 try {
@@ -153,7 +166,7 @@ public class JobWorker {
             cleanup.run();
             if (persisted) {
                 try {
-                    // Keep the complete input package for future reanalysis, including external waveforms.
+                    // Keep only the input package until it is archived in COS for retry and reanalysis.
                     try (var paths = Files.list(directory)) {
                         for (Path path : paths.filter(p -> !p.getFileName().toString().equals("upload.zip")).toList()) {
                             JobService.deleteDirectory(path);
@@ -161,6 +174,21 @@ public class JobWorker {
                     }
                 }
                 catch (IOException e) { LOG.warn("Local cleanup is required for completed job {}", job.id()); }
+                localCleanup.release(job.id());
+            }
+        }
+    }
+    /**
+     * Repeats a database step that lost a deadlock or lock wait. Each step is one transaction that
+     * rolls back completely, so repeating it is safe and avoids redoing the analysis on a later attempt.
+     */
+    static <T> T retryingLockConflicts(Supplier<T> step) {
+        for (int attempt = 1; ; attempt++) {
+            try {
+                return step.get();
+            } catch (PessimisticLockingFailureException e) {
+                if (attempt >= LOCK_CONFLICT_ATTEMPTS) throw e;
+                LOG.info("Database lock conflict ({}); repeating the step", e.getClass().getSimpleName());
             }
         }
     }

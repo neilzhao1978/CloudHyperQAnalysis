@@ -65,6 +65,8 @@ class WorkflowIntegrationTest {
     @Autowired JobRepository jobs;
     @Autowired JobWorker worker;
     @Autowired ArtifactCleanup cleanup;
+    @Autowired com.cib.workflow.jobs.JobPackages packages;
+    @Autowired com.cib.workflow.jobs.WorkDirectoryCleanup localCleanup;
     @Autowired PdfService pdfs;
     @Autowired PdfRepository pdfRepository;
     @Autowired TestAnalyzer analyzer;
@@ -73,6 +75,7 @@ class WorkflowIntegrationTest {
     @Autowired com.cib.workflow.auth.AuthService auth;
     @Autowired ExamDeliveryWorker delivery;
     @Autowired com.cib.workflow.delivery.ExamDeliveryRepository deliveries;
+    @Autowired org.springframework.transaction.PlatformTransactionManager transactions;
     @TempDir Path temp;
 
     // The worker is disabled in tests, so deliveries run only when a test calls deliverDue().
@@ -106,6 +109,8 @@ class WorkflowIntegrationTest {
         analyzer.emptyReport = false;
         analyzer.delegate = null;
         storage.files.clear();
+        storage.packages.clear();
+        storage.failPackages = false;
         storage.failAfter = Integer.MAX_VALUE;
         storage.invalidOutputUrlAfter = Integer.MAX_VALUE;
         storage.failDelete = false;
@@ -447,8 +452,11 @@ class WorkflowIntegrationTest {
         assertOutputArtifacts(id, type);
         http.perform(get("/api/jobs/" + id + "/outputs/" + artifactId + "/download").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.url").exists());
-        assertThat(Path.of("target/test-jobs", id, "upload.zip")).exists();
-        assertThat(Path.of("target/test-jobs", id, "input")).doesNotExist();
+        // The original ZIP is archived beside the stored XML; nothing stays in WORK_DIRECTORY.
+        assertThat(jobs.packageKey(id).orElseThrow()).isEqualTo(
+                jobs.artifacts(id).stream().filter(a -> a.kind().equals("INPUT")).findFirst().orElseThrow()
+                        .objectKey().replaceFirst("/[^/]+$", "/upload.zip"));
+        assertThat(Path.of("target/test-jobs", id)).doesNotExist();
     }
     @Test void xmlFilenameDefinesAnIndividualExamAndItsArtifacts() throws Exception {
         String token = issue("tester");
@@ -1013,7 +1021,7 @@ class WorkflowIntegrationTest {
         String id = submitXml(token, recording(AnalysisType.REST), null);
         byte[] archive = Files.readAllBytes(properties.workDirectory().resolve(id).resolve("upload.zip"));
         worker.process(jobs.claimNext().orElseThrow());
-        Files.delete(properties.workDirectory().resolve(id).resolve("upload.zip"));
+        forgetSavedZip(id);
         String path = "/api/jobs/" + id + "/reanalyze";
         http.perform(get("/api/jobs/" + id).header("Authorization", "Bearer " + token))
                 .andExpect(jsonPath("$.savedZipAvailable").value(false));
@@ -1034,7 +1042,7 @@ class WorkflowIntegrationTest {
         String exam = finishedExam(token);
         String id = db.queryForObject("SELECT id FROM analysis_job WHERE exam_id = ?", String.class, exam);
         Path saved = properties.workDirectory().resolve(id).resolve("upload.zip");
-        Files.delete(saved);
+        forgetSavedZip(id);
         var oldOutputs = jobs.artifacts(id).stream().filter(a -> a.kind().equals("OUTPUT")).toList();
         http.perform(post("/api/jobs/" + id + "/reanalyze").header("Authorization", "Bearer " + token))
                 .andExpect(status().isAccepted()).andExpect(jsonPath("$.job.status").value("QUEUED"))
@@ -1070,7 +1078,7 @@ class WorkflowIntegrationTest {
                 .andReturn().getResponse().getContentAsString();
         String id = JsonPath.read(result, "$.job.id");
         worker.process(jobs.claimNext().orElseThrow());
-        Files.delete(properties.workDirectory().resolve(id).resolve("upload.zip"));
+        forgetSavedZip(id);
         http.perform(post("/api/jobs/" + id + "/reanalyze").header("Authorization", "Bearer " + token))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.message").value(
                         "This recording references waveform files that are not stored on the server, so it cannot be reanalyzed from its XML alone."));
@@ -1106,6 +1114,81 @@ class WorkflowIntegrationTest {
         assertThat(delivery.deliverDue()).isEqualTo(1);
     }
 
+    @Test void cosOutageKeepsTheLocalZipUntilTheSweepArchivesIt() throws Exception {
+        String token = issue("tester");
+        String id = submitXml(token, recording(AnalysisType.REST), null);
+        byte[] original = Files.readAllBytes(properties.workDirectory().resolve(id).resolve("upload.zip"));
+        storage.failPackages = true;
+        worker.process(jobs.claimNext().orElseThrow());
+        assertThat(jobs.find(id, "tester", ORG_ID, false).orElseThrow().status()).isEqualTo("SUCCEEDED");
+        // Never the only copy: the ZIP stays local while COS archiving fails.
+        assertThat(jobs.packageKey(id)).isEmpty();
+        assertThat(Files.readAllBytes(properties.workDirectory().resolve(id).resolve("upload.zip"))).isEqualTo(original);
+        localCleanup.sweep();
+        assertThat(properties.workDirectory().resolve(id).resolve("upload.zip")).exists();
+        storage.failPackages = false;
+        localCleanup.sweep();
+        assertThat(storage.packages.get(jobs.packageKey(id).orElseThrow())).isEqualTo(original);
+        assertThat(properties.workDirectory().resolve(id)).doesNotExist();
+        http.perform(get("/api/jobs/" + id).header("Authorization", "Bearer " + token))
+                .andExpect(jsonPath("$.savedZipAvailable").value(true));
+    }
+
+    @Test void sweepArchivesOldZipsAndRemovesOnlyFinishedOrStaleFolders() throws Exception {
+        String token = issue("tester");
+        // A recording finished before ZIP archiving existed: local ZIP, no COS copy.
+        String legacy = submitXml(token, recording(AnalysisType.REST), null);
+        byte[] legacyZip = Files.readAllBytes(properties.workDirectory().resolve(legacy).resolve("upload.zip"));
+        worker.process(jobs.claimNext().orElseThrow());
+        forgetSavedZip(legacy);
+        Files.createDirectories(properties.workDirectory().resolve(legacy));
+        Files.write(properties.workDirectory().resolve(legacy).resolve("upload.zip"), legacyZip);
+        // Failed recordings: one recent, one past the 30-day retention.
+        analyzer.fail = true;
+        String recentFailure = submitXml(token, "<recent-failure/>", null);
+        String oldFailure = submitXml(token, "<old-failure/>", null);
+        db.update("UPDATE analysis_job SET status = 'FAILED', finished_at = ? WHERE id = ?",
+                java.sql.Timestamp.from(Instant.now().minus(java.time.Duration.ofDays(1))), recentFailure);
+        db.update("UPDATE analysis_job SET status = 'FAILED', finished_at = ? WHERE id = ?",
+                java.sql.Timestamp.from(Instant.now().minus(java.time.Duration.ofDays(31))), oldFailure);
+        byte[] oldFailureZip = Files.readAllBytes(properties.workDirectory().resolve(oldFailure).resolve("upload.zip"));
+        analyzer.fail = false;
+        String queued = submitXml(token, "<queued/>", null);
+        // Leftovers of interrupted requests, plus folders the sweep must never touch.
+        Path staleOrphan = Files.createDirectories(properties.workDirectory().resolve(java.util.UUID.randomUUID().toString()));
+        Path freshOrphan = Files.createDirectories(properties.workDirectory().resolve(java.util.UUID.randomUUID().toString()));
+        Path staleReanalysis = Files.createDirectories(properties.workDirectory().resolve("reanalysis-stale"));
+        Path pendingPdfs = Files.createDirectories(properties.workDirectory().resolve("pending-pdfs"));
+        age(staleOrphan, java.time.Duration.ofDays(2));
+        age(staleReanalysis, java.time.Duration.ofDays(2));
+
+        localCleanup.sweep();
+
+        assertThat(storage.packages.get(jobs.packageKey(legacy).orElseThrow())).isEqualTo(legacyZip);
+        assertThat(properties.workDirectory().resolve(legacy)).doesNotExist();
+        assertThat(properties.workDirectory().resolve(recentFailure).resolve("upload.zip")).exists();
+        assertThat(jobs.packageKey(recentFailure)).isEmpty();
+        assertThat(storage.packages.get(jobs.packageKey(oldFailure).orElseThrow())).isEqualTo(oldFailureZip);
+        assertThat(properties.workDirectory().resolve(oldFailure)).doesNotExist();
+        assertThat(properties.workDirectory().resolve(queued).resolve("upload.zip")).exists();
+        assertThat(staleOrphan).doesNotExist();
+        assertThat(staleReanalysis).doesNotExist();
+        assertThat(freshOrphan).exists();
+        assertThat(pendingPdfs).exists();
+        Files.delete(freshOrphan);
+
+        // Retry of the cleaned-up failure downloads its archived ZIP.
+        http.perform(post("/api/jobs/" + oldFailure + "/retry").header("Authorization", "Bearer " + token))
+                .andExpect(status().isAccepted());
+        db.update("UPDATE analysis_job SET created_at = ? WHERE id = ?",
+                java.sql.Timestamp.from(Instant.now().minus(java.time.Duration.ofDays(400))), oldFailure);
+        var claimed = jobs.claimNext().orElseThrow();
+        assertThat(claimed.id()).isEqualTo(oldFailure);
+        worker.process(claimed);
+        assertThat(jobs.find(oldFailure, "tester", ORG_ID, false).orElseThrow().status()).isEqualTo("SUCCEEDED");
+        assertThat(properties.workDirectory().resolve(oldFailure)).doesNotExist();
+    }
+
     @Test void reanalysisRetainsAndReusesExternalWaveforms() throws Exception {
         String token = issue("tester");
         byte[] original;
@@ -1125,13 +1208,15 @@ class WorkflowIntegrationTest {
                 .andReturn().getResponse().getContentAsString();
         String id = JsonPath.read(result, "$.job.id");
         worker.process(jobs.claimNext().orElseThrow());
-        assertThat(Files.readAllBytes(properties.workDirectory().resolve(id).resolve("upload.zip"))).isEqualTo(original);
+        // The original ZIP, waveform included, is archived in COS and the local folder is gone.
+        assertThat(properties.workDirectory().resolve(id)).doesNotExist();
+        assertThat(storage.packages.get(jobs.packageKey(id).orElseThrow())).isEqualTo(original);
         http.perform(post("/api/jobs/" + id + "/reanalyze").header("Authorization", "Bearer " + token))
                 .andExpect(status().isAccepted());
         worker.process(jobs.claimNext().orElseThrow());
         assertThat(jobs.find(id, "tester", ORG_ID, false).orElseThrow().status()).isEqualTo("SUCCEEDED");
-        assertThat(properties.workDirectory().resolve(id).resolve("input")).doesNotExist();
-        assertThat(Files.readAllBytes(properties.workDirectory().resolve(id).resolve("upload.zip"))).isEqualTo(original);
+        assertThat(properties.workDirectory().resolve(id)).doesNotExist();
+        assertThat(storage.packages.get(jobs.packageKey(id).orElseThrow())).isEqualTo(original);
     }
 
     @Test void earlierDeliveryAcknowledgementCannotConsumeReanalysisNotification() throws Exception {
@@ -1153,6 +1238,28 @@ class WorkflowIntegrationTest {
 
     private void retryDue(String id) {
         db.update("UPDATE analysis_job SET retry_at = ? WHERE id = ?", java.sql.Timestamp.from(Instant.now().minusSeconds(1)), id);
+    }
+    // A source-PDF store holds the exam lock and then needs the job row for its foreign-key checks. Job updates
+    // used to lock the job row before the exam, so the two deadlocked on MySQL.
+    @Test void jobUpdatesLockTheExamBeforeTheJobRow() throws Exception {
+        String token = issue("tester");
+        String id = submit(token, AnalysisType.REST, "AUTO");
+        var running = jobs.claimNext().orElseThrow();
+        var updater = Executors.newSingleThreadExecutor();
+        try {
+            var failing = new org.springframework.transaction.support.TransactionTemplate(transactions).execute(status -> {
+                db.queryForObject("SELECT id FROM exam WHERE id = ? FOR UPDATE", String.class, running.examId());
+                var update = updater.submit(() -> jobs.fail(id, "Analyzer stopped."));
+                try { Thread.sleep(300); } catch (InterruptedException e) { throw new IllegalStateException(e); }
+                db.queryForObject("SELECT id FROM analysis_job WHERE id = ? FOR UPDATE", String.class, id);
+                assertThat(update).isNotDone();
+                return update;
+            });
+            failing.get(10, java.util.concurrent.TimeUnit.SECONDS);
+        } finally {
+            updater.shutdownNow();
+        }
+        assertThat(jobs.find(id, "tester", ORG_ID, false).orElseThrow().status()).isEqualTo("RETRY");
     }
     @Test void failedLaterAnalysisLeavesEarlierExamSuccessful() throws Exception {
         String token = issue("tester");
@@ -1357,7 +1464,7 @@ class WorkflowIntegrationTest {
         elapsedNanos.addAndGet(11_000_000_000L); // Simulated queue wait is outside the measurement.
         storage.afterUpload = key -> elapsedNanos.addAndGet(7_000_000_000L);
         var timedWorker = new JobWorker(jobs, properties, new ZipExtractor(properties), new RecordingInspector(),
-                analyzer, storage, cleanup, elapsedNanos::get);
+                analyzer, storage, cleanup, packages, localCleanup, elapsedNanos::get);
         timedWorker.process(jobs.claimNext().orElseThrow());
         assertThat(stages).containsExactly("analysis", "report");
         assertThat(jobs.find(id, "tester", ORG_ID, false).orElseThrow().status()).isEqualTo("SUCCEEDED");
@@ -1365,8 +1472,9 @@ class WorkflowIntegrationTest {
         http.perform(get("/api/jobs/" + id).header("Authorization", "Bearer " + token))
                 .andExpect(jsonPath("$.job.analysisDurationMs").value(5_000));
         assertOutputArtifacts(id, type);
-        assertThat(Path.of("target/test-jobs", id, "upload.zip")).exists();
-        assertThat(Path.of("target/test-jobs", id, "input")).doesNotExist();
+        // The ZIP is archived in COS and the whole local job folder is removed.
+        assertThat(storage.packages).containsKey(jobs.packageKey(id).orElseThrow());
+        assertThat(Path.of("target/test-jobs", id)).doesNotExist();
     }
 
     private void assertOutputArtifacts(String id, AnalysisType type) {
@@ -2426,6 +2534,17 @@ class WorkflowIntegrationTest {
         return JsonPath.read(recent, "$[0].delivery.status");
     }
 
+    /** Simulates a recording from before ZIP archiving whose local ZIP is gone too. */
+    private void forgetSavedZip(String id) throws IOException {
+        jobs.packageKey(id).ifPresent(storage.packages::remove);
+        db.update("UPDATE analysis_job SET package_object_key = NULL WHERE id = ?", id);
+        com.cib.workflow.jobs.JobService.deleteDirectory(properties.workDirectory().resolve(id));
+    }
+
+    private static void age(Path path, java.time.Duration age) throws IOException {
+        Files.setLastModifiedTime(path, java.nio.file.attribute.FileTime.from(Instant.now().minus(age)));
+    }
+
     private String queueType(String examId) {
         return db.queryForList("SELECT type FROM exam_queue WHERE exam_id = ?", String.class, examId)
                 .stream().findFirst().orElse(null);
@@ -2592,12 +2711,21 @@ class WorkflowIntegrationTest {
     }
     static class TestStorage implements ObjectStore {
         final Map<String, byte[]> files = new ConcurrentHashMap<>();
+        // Archived upload ZIPs (JobPackages), kept apart so tests can count exam artifacts in files.
+        final Map<String, byte[]> packages = new ConcurrentHashMap<>();
+        boolean failPackages;
         int failAfter = Integer.MAX_VALUE;
         int invalidOutputUrlAfter = Integer.MAX_VALUE;
         boolean failDelete;
         java.util.function.Consumer<String> afterUpload;
         public String upload(String key, Path file) {
             if (files.size() >= failAfter) throw new IllegalStateException("Simulated COS outage");
+            if (key.endsWith("/upload.zip")) {
+                if (failPackages) throw new IllegalStateException("Simulated COS outage for ZIP archiving");
+                try { packages.put(key, Files.readAllBytes(file)); }
+                catch (IOException e) { throw new UncheckedIOException(e); }
+                return "https://test.cos.example/" + key;
+            }
             try { files.put(key, Files.readAllBytes(file)); }
             catch (IOException e) { throw new UncheckedIOException(e); }
             if (afterUpload != null) afterUpload.accept(key);
@@ -2609,7 +2737,7 @@ class WorkflowIntegrationTest {
             return URI.create("https://test.cos.example/" + key + "?signature=test&lifetime=" + lifetime.toSeconds());
         }
         public void download(String key, Path target) {
-            byte[] bytes = files.get(key);
+            byte[] bytes = files.containsKey(key) ? files.get(key) : packages.get(key);
             if (bytes == null) throw new IllegalStateException("Missing test object " + key);
             try { Files.write(target, bytes); }
             catch (IOException e) { throw new UncheckedIOException(e); }
@@ -2617,6 +2745,7 @@ class WorkflowIntegrationTest {
         public void delete(String key) {
             if (failDelete) throw new IllegalStateException("Simulated COS deletion outage");
             files.remove(key);
+            packages.remove(key);
         }
     }
 }

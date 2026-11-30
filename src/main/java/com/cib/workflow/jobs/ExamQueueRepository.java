@@ -55,8 +55,12 @@ public class ExamQueueRepository {
                 """, Integer.class, examId) == 1;
         if (!ready) return false;
         db.update("UPDATE exam SET completed_at = COALESCE(completed_at, ?) WHERE id = ?", Timestamp.from(Instant.now()), examId);
-        // Lock an existing row so an external consumer cannot delete it between checking and updating.
-        if (db.queryForList("SELECT exam_id FROM exam_queue WHERE exam_id = ? FOR UPDATE", String.class, examId).isEmpty()) {
+        // Every writer of this exam's queue row holds the exam lock taken above, so no locking read is needed.
+        // A locking read of a missing row takes a gap lock, and two exams queued at once then deadlock on their
+        // inserts. An UPDATE that finds no row (for example after an external delete) falls through to INSERT.
+        boolean present = db.queryForObject("SELECT COUNT(*) FROM exam_queue WHERE exam_id = ?", Integer.class, examId) > 0
+                && db.update("UPDATE exam_queue SET type = ? WHERE exam_id = ?", type, examId) == 1;
+        if (!present) {
             Instant enteredAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
             Timestamp latest = !ensureNewNotification ? null : db.queryForObject("SELECT MAX(queued_at) FROM ("
                             + "SELECT queued_at FROM exam_delivery WHERE exam_id = ? UNION ALL "
@@ -67,8 +71,6 @@ public class ExamQueueRepository {
             }
             db.update("INSERT INTO exam_queue(exam_id,type,entered_at) VALUES (?,?,?)",
                     examId, type, Timestamp.from(enteredAt));
-        } else {
-            db.update("UPDATE exam_queue SET type = ? WHERE exam_id = ?", type, examId);
         }
         return true;
     }

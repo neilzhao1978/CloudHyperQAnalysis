@@ -32,6 +32,12 @@ app:
   max-zip-entries: 2000
   max-pending-jobs: 100
   worker-enabled: true
+  # WORK_DIRECTORY housekeeping: upload ZIPs are archived in COS, local job folders removed.
+  local-cleanup:
+    interval: 1h
+    failed-retention: 30d
+    stale-temp: 1d
+    batch-size: 50
   # The packaged HyperQ desktop suite, copied whole by scripts/update-desktop.ps1.
   stress-executable: "${STRESS_EXECUTABLE:./HyperQDesktop/Analyzer Stress/bin/HyperQAnalysisCli.exe}"
   rest-executable: "${REST_EXECUTABLE:./HyperQDesktop/Analyzer Rest/bin/HyperQAnalysisRestCli.exe}"
