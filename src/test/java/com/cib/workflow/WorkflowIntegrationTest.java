@@ -593,6 +593,64 @@ class WorkflowIntegrationTest {
         }
     }
 
+    @Test void examHistorySearchFiltersByNameOrganizationDateAndTypeWithinScope() throws Exception {
+        String token = issue("tester");
+        String admin = login();
+        db.update("INSERT INTO organization(id,name) VALUES (?,?)", OTHER_ORG_ID, "Chengdu Heart_Clinic");
+        issue("other", OTHER_ORG_ID);
+        record Row(String id, String user, String org, String name, String patientId, String time, String type) { }
+        var rows = List.of(
+                new Row("10000000-0000-0000-0000-000000000001", "tester", ORG_ID, "徐昌勇", "P-001", "2026-12-03 09:52:02", "Stress"),
+                new Row("10000000-0000-0000-0000-000000000002", "tester", ORG_ID, "郭四姣", "P-002", "2026-12-01 23:59:59", "Rest"),
+                new Row("10000000-0000-0000-0000-000000000003", "tester", ORG_ID, "Ann 100%", "X_9", "2026-11-30 08:00:00", "Stress"),
+                new Row("10000000-0000-0000-0000-000000000004", "other", OTHER_ORG_ID, "徐昌勇", "P-001", "2026-12-02 10:00:00", "Rest"));
+        for (Row row : rows) {
+            db.update("INSERT INTO exam(id,username,org_id,patient_name,patient_id,exam_time,exam_date,type,created_at) "
+                    + "VALUES (?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)", row.id(), row.user(), row.org(), row.name(),
+                    row.patientId(), java.sql.Timestamp.valueOf(row.time()),
+                    java.sql.Date.valueOf(row.time().substring(0, 10)), row.type());
+        }
+        java.util.function.BiFunction<String, Map<String, String>, List<String>> search = (bearer, params) -> {
+            var request = get("/api/exams/history").header("Authorization", "Bearer " + bearer);
+            params.forEach(request::param);
+            try {
+                return JsonPath.read(http.perform(request).andExpect(status().isOk())
+                        .andReturn().getResponse().getContentAsString(), "$.items[*].exam.id");
+            } catch (Exception error) { throw new IllegalStateException(error); }
+        };
+        String id1 = rows.get(0).id(), id2 = rows.get(1).id(), id3 = rows.get(2).id(), id4 = rows.get(3).id();
+        // The admin sees every organization; keyword matches name, patient ID or organization name.
+        assertThat(search.apply(admin, Map.of("q", " 徐昌勇 "))).containsExactly(id1, id4);
+        assertThat(search.apply(admin, Map.of("q", "p-00"))).containsExactly(id1, id4, id2);
+        assertThat(search.apply(admin, Map.of("q", "heart_clinic"))).containsExactly(id4);
+        // LIKE wildcards in the keyword are literal.
+        assertThat(search.apply(admin, Map.of("q", "100%"))).containsExactly(id3);
+        assertThat(search.apply(admin, Map.of("q", "_"))).containsExactly(id4, id3);
+        assertThat(search.apply(admin, Map.of("q", "%"))).containsExactly(id3);
+        assertThat(search.apply(admin, Map.of("orgId", OTHER_ORG_ID))).containsExactly(id4);
+        assertThat(search.apply(admin, Map.of("type", "rest"))).containsExactly(id4, id2);
+        assertThat(search.apply(admin, Map.of("type", "STRESS"))).containsExactly(id1, id3);
+        // Dates are inclusive calendar days.
+        assertThat(search.apply(admin, Map.of("from", "2026-12-01", "to", "2026-12-02"))).containsExactly(id4, id2);
+        assertThat(search.apply(admin, Map.of("to", "2026-11-30"))).containsExactly(id3);
+        assertThat(search.apply(admin, Map.of("q", "徐昌勇", "type", "STRESS", "from", "2026-12-03"))).containsExactly(id1);
+        assertThat(search.apply(admin, Map.of("q", "", "orgId", " ", "type", ""))).containsExactly(id1, id4, id2, id3);
+        http.perform(get("/api/exams/history").param("q", "徐昌勇").param("size", "1")
+                        .header("Authorization", "Bearer " + admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(2))
+                .andExpect(jsonPath("$.items.length()").value(1));
+        // A token user never reaches another owner's or organization's exams through search.
+        assertThat(search.apply(token, Map.of("q", "徐昌勇"))).containsExactly(id1);
+        assertThat(search.apply(token, Map.of("orgId", OTHER_ORG_ID))).isEmpty();
+        assertThat(search.apply(token, Map.of("q", "heart"))).isEmpty();
+        for (var invalid : List.of(Map.of("type", "both"), Map.of("from", "2026-12-03", "to", "2026-12-01"),
+                Map.of("from", "not-a-date"), Map.of("q", "x".repeat(101)))) {
+            var request = get("/api/exams/history").header("Authorization", "Bearer " + admin);
+            invalid.forEach(request::param);
+            http.perform(request).andExpect(status().isBadRequest());
+        }
+    }
+
     @Test void deliveryHistoryPagesAllNotificationsWithStableTiesAndAdminAuthorization() throws Exception {
         String admin = login();
         String apiToken = issue("tester");

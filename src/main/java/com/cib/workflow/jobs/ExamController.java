@@ -1,7 +1,9 @@
 package com.cib.workflow.jobs;
 
 import com.cib.workflow.auth.AuthService;
+import java.time.LocalDate;
 import java.util.List;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -28,7 +30,12 @@ public class ExamController {
     @GetMapping("/history")
     public JobService.ExamPage history(@AuthenticationPrincipal AuthService.Identity user,
                                       @RequestParam(defaultValue = "0") int page,
-                                      @RequestParam(defaultValue = "20") int size) {
-        return jobs.examHistory(user, page, size);
+                                      @RequestParam(defaultValue = "20") int size,
+                                      @RequestParam(required = false) String q,
+                                      @RequestParam(required = false) String orgId,
+                                      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                                      @RequestParam(required = false) String type) {
+        return jobs.examHistory(user, page, size, JobService.examFilter(q, orgId, from, to, type));
     }
 }
