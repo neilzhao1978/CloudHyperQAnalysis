@@ -146,11 +146,15 @@ input::file-selector-button { padding: 6px 10px; border: 0; border-radius: 4px; 
 .create-card > summary { cursor: pointer; font-size: 14px; font-weight: 650; color: var(--green); }
 .search-field { max-width: 420px; margin-top: 20px; }
 .search-field label { font-size: 11px; margin-top: 0; }
+.exam-search { display: grid; grid-template-columns: minmax(220px,2fr) repeat(4,minmax(130px,1fr)) auto; gap: 12px; align-items: end; margin-top: 22px; }
+.exam-search label { font-size: 11px; margin: 0 0 6px; }
+.exam-search-actions { flex-wrap: nowrap; }
 footer { display: flex; justify-content: space-between; gap: 16px; font-size: 10px; color: var(--muted); padding: 26px 0; margin-top: 26px; border-top: 1px solid var(--line); }
 [hidden] { display: none !important; }
 html:lang(zh-CN) { font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; }
 html:lang(zh-CN) h1, html:lang(zh-CN) .upload-guide h2 { font-family: inherit; letter-spacing: 0; }
 @media (min-width: 1800px) { .workspace-content { padding-left: 60px; padding-right: 60px; } }
+@media (max-width: 1400px) { .exam-search { grid-template-columns: repeat(3,minmax(0,1fr)); } .exam-search-keyword { grid-column: span 2; } }
 @media (max-width: 1200px) { .workspace { --sidebar-width: 195px; } .workspace-content { padding: 32px 24px 0; } .workspace-label { display: none; } .upload-layout { gap: 24px; } .section-title { align-items: flex-start; } }
 @media (max-width: 900px) { .workspace { display: block; background: none; } .sidebar { height: auto; max-height: none; padding: 12px 20px; position: static; } .sidebar nav { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 4px; } .sidebar nav a { margin: 0; padding: 10px; font-size: 12px; } .nav-label, .sidebar-note { display: none; } .nav-icon { font-size: 18px; width: 18px; } .workspace-content { padding: 28px 24px 0; } .upload-layout { grid-template-columns: minmax(0,1.5fr) minmax(220px,1fr); } .login-layout { gap: 45px; } .intro h1 { font-size: 45px; } }
 @media (max-width: 620px) {
@@ -160,6 +164,7 @@ html:lang(zh-CN) h1, html:lang(zh-CN) .upload-guide h2 { font-family: inherit; l
   .pagination { gap: 10px; } .pagination-tools { width: 100%; justify-content: space-between; gap: 10px; } .page-size span { display: none; } .page-buttons { gap: 3px; } .page-buttons button { min-width: 28px; padding: 6px; } .page-buttons .page-edge { display: none; }
   .exam-header { flex-wrap: wrap; } .exam-badges { justify-content: flex-start; } .recording { padding: 14px; } .recording-header { gap: 10px; flex-wrap: wrap; } .exam { padding: 22px 0; }
   .delivery { flex-wrap: wrap; gap: 12px; } .delivery-stats { gap: 8px; } .stat-card { padding: 15px 12px; } .stat-card span { font-size: 10px; } .stat-card strong { font-size: 23px; }
+  .exam-search { grid-template-columns: 1fr 1fr; } .exam-search-keyword, .exam-search-actions { grid-column: 1 / -1; }
   .upload-layout, .form-grid { grid-template-columns: 1fr; } .form-grid { gap: 0; } .upload-guide { padding: 8px 4px; } .file-field { padding: 15px; }
   .login-layout { padding: 40px 22px; grid-template-columns: 1fr; gap: 26px; } .intro h1 { font-size: 40px; } .intro .lede { font-size: 14px; } .flow { display: none; } .login-card { padding: 26px; } footer { font-size: 9px; }
 }

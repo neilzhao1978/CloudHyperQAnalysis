@@ -129,14 +129,57 @@ public class JobRepository {
         return examPage(username, orgId, admin, page, EXAM_PAGE_SIZE);
     }
     public List<Exam> examPage(String username, String orgId, boolean admin, int page, int size) {
-        return db.query("SELECT e.* FROM exam e WHERE (? OR " + EXAM_OWNER + ") AND " + ORG_SCOPE
-                + " AND " + CURRENT_EXAM + " ORDER BY e.exam_time DESC, e.created_at DESC, e.id DESC LIMIT ? OFFSET ?",
-                this::mapExam, admin, username, username, username, admin, orgId, orgId, size,
-                (long) page * size);
+        return examPage(username, orgId, admin, ExamFilter.NONE, page, size);
+    }
+    public List<Exam> examPage(String username, String orgId, boolean admin, ExamFilter filter, int page, int size) {
+        var parameters = new ArrayList<Object>();
+        String where = visibleExams(username, orgId, admin, filter, parameters);
+        parameters.add(size);
+        parameters.add((long) page * size);
+        return db.query("SELECT e.* FROM exam e WHERE " + where
+                + " ORDER BY e.exam_time DESC, e.created_at DESC, e.id DESC LIMIT ? OFFSET ?",
+                this::mapExam, parameters.toArray());
     }
     public long examCount(String username, String orgId, boolean admin) {
-        return db.queryForObject("SELECT COUNT(*) FROM exam e WHERE (? OR " + EXAM_OWNER + ") AND " + ORG_SCOPE
-                + " AND " + CURRENT_EXAM, Long.class, admin, username, username, username, admin, orgId, orgId);
+        return examCount(username, orgId, admin, ExamFilter.NONE);
+    }
+    public long examCount(String username, String orgId, boolean admin, ExamFilter filter) {
+        var parameters = new ArrayList<Object>();
+        String where = visibleExams(username, orgId, admin, filter, parameters);
+        return db.queryForObject("SELECT COUNT(*) FROM exam e WHERE " + where, Long.class, parameters.toArray());
+    }
+    // Exam history search. Every condition is optional and they combine with AND.
+    // The keyword matches patient name, patient ID or organization name as a
+    // case-insensitive substring; dates are inclusive calendar days of exam_time.
+    private String visibleExams(String username, String orgId, boolean admin, ExamFilter filter, List<Object> parameters) {
+        var where = new StringBuilder("(? OR " + EXAM_OWNER + ") AND " + ORG_SCOPE + " AND " + CURRENT_EXAM);
+        parameters.addAll(List.of(admin, username, username, username, admin));
+        parameters.add(orgId);
+        parameters.add(orgId);
+        if (filter.keyword() != null) {
+            String like = "%" + filter.keyword().toLowerCase(java.util.Locale.ROOT)
+                    .replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
+            where.append(" AND (LOWER(e.patient_name) LIKE ? ESCAPE '!' OR LOWER(e.patient_id) LIKE ? ESCAPE '!'"
+                    + " OR EXISTS (SELECT 1 FROM organization o WHERE o.id = e.org_id AND LOWER(o.name) LIKE ? ESCAPE '!'))");
+            parameters.addAll(List.of(like, like, like));
+        }
+        if (filter.orgId() != null) {
+            where.append(" AND e.org_id = ?");
+            parameters.add(filter.orgId());
+        }
+        if (filter.from() != null) {
+            where.append(" AND e.exam_time >= ?");
+            parameters.add(Timestamp.valueOf(filter.from().atStartOfDay()));
+        }
+        if (filter.to() != null) {
+            where.append(" AND e.exam_time < ?");
+            parameters.add(Timestamp.valueOf(filter.to().plusDays(1).atStartOfDay()));
+        }
+        if (filter.type() != null) {
+            where.append(" AND e.type = ?");
+            parameters.add(filter.type());
+        }
+        return where.toString();
     }
     public List<Job> recordingsForExams(List<String> examIds, String username, String orgId, boolean admin) {
         if (examIds.isEmpty()) return List.of();
@@ -353,6 +396,10 @@ public class JobRepository {
     public record Exam(String id, String orgId, String patientId, String patientName, LocalDate birthDate, String sex,
                        LocalDateTime examTime, Integer ageYears, boolean hasStress, boolean hasRest,
                        LocalDate examDate, String type, String recordingStem, Instant completedAt) { }
+    /** Optional exam history search; null fields are not applied. {@code type} is the stored "Stress"/"Rest". */
+    public record ExamFilter(String keyword, String orgId, LocalDate from, LocalDate to, String type) {
+        public static final ExamFilter NONE = new ExamFilter(null, null, null, null, null);
+    }
     public record CleanupArtifact(String id, String objectKey) { }
     public record StoredArtifact(String fileName, String objectKey, String objectUrl, long sizeBytes) { }
     public record Artifact(String id, String fileName, String objectKey, String objectUrl, long sizeBytes,

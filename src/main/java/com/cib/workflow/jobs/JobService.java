@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Predicate;
@@ -216,11 +217,36 @@ public class JobService {
 
     @Transactional(readOnly = true)
     public ExamPage examHistory(Identity user, int page, int size) {
+        return examHistory(user, page, size, JobRepository.ExamFilter.NONE);
+    }
+
+    @Transactional(readOnly = true)
+    public ExamPage examHistory(Identity user, int page, int size, JobRepository.ExamFilter filter) {
         if (page < 0) throw new ApiException(HttpStatus.BAD_REQUEST, "Exam page must be zero or greater.");
         if (size < 1 || size > 100) throw new ApiException(HttpStatus.BAD_REQUEST, "Page size must be between 1 and 100.");
-        var items = examViews(jobs.examPage(user.username(), user.orgId(), user.admin(), page, size), user);
+        var items = examViews(jobs.examPage(user.username(), user.orgId(), user.admin(), filter, page, size), user);
         return new ExamPage(items, page, size,
-                jobs.examCount(user.username(), user.orgId(), user.admin()));
+                jobs.examCount(user.username(), user.orgId(), user.admin(), filter));
+    }
+
+    /** Normalizes the history search parameters: blanks are ignored, type is STRESS or REST. */
+    public static JobRepository.ExamFilter examFilter(String keyword, String orgId, LocalDate from, LocalDate to,
+                                                      String type) {
+        keyword = keyword == null || keyword.isBlank() ? null : keyword.strip();
+        if (keyword != null && keyword.length() > 100)
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Search text must be at most 100 characters.");
+        orgId = orgId == null || orgId.isBlank() ? null : orgId.strip();
+        if (from != null && to != null && from.isAfter(to))
+            throw new ApiException(HttpStatus.BAD_REQUEST, "The start date must not be after the end date.");
+        String storedType = null;
+        if (type != null && !type.isBlank()) {
+            storedType = switch (type.strip().toUpperCase(java.util.Locale.ROOT)) {
+                case "STRESS" -> "Stress";
+                case "REST" -> "Rest";
+                default -> throw new ApiException(HttpStatus.BAD_REQUEST, "Exam type must be STRESS or REST.");
+            };
+        }
+        return new JobRepository.ExamFilter(keyword, orgId, from, to, storedType);
     }
 
     private List<ExamView> examViews(List<JobRepository.Exam> recent, Identity user) {

@@ -47,6 +47,14 @@
         <section id="page-exams" data-page="exams" aria-labelledby="page-heading" hidden>
           <section class="card list-card" id="recent-exams">
             <div class="section-title"><div><h2 data-i18n="examHistory">Exam history</h2><p class="hint" data-i18n="examHistoryHint">Newest exam time first. Review each recording's files and analysis.</p></div><div class="button-row"><button id="refresh" type="button" class="secondary" data-i18n="refresh">Refresh</button><a class="button" href="#/upload"><span aria-hidden="true">＋</span> <span data-i18n="navUpload">Upload files</span></a></div></div>
+            <form id="exam-search" class="exam-search" role="search">
+              <div class="exam-search-keyword"><label for="exam-search-q" data-i18n="examSearchKeyword">Patient, patient ID or organization</label><input id="exam-search-q" type="search" maxlength="100" data-i18n-placeholder="examSearchPlaceholder" placeholder="Search by name, patient ID or organization" autocomplete="off"></div>
+              <div id="exam-search-org-field" hidden><label for="exam-search-org" data-i18n="organization">Organization</label><select id="exam-search-org"><option value="" data-i18n="allOrganizations">All organizations</option></select></div>
+              <div><label for="exam-search-type" data-i18n="examType">Exam type</label><select id="exam-search-type"><option value="" data-i18n="allTypes">All types</option><option value="STRESS" data-i18n="stress">Stress</option><option value="REST" data-i18n="rest">Rest</option></select></div>
+              <div><label for="exam-search-from" data-i18n="examDateFrom">Exam date from</label><input id="exam-search-from" type="date"></div>
+              <div><label for="exam-search-to" data-i18n="examDateTo">Exam date to</label><input id="exam-search-to" type="date"></div>
+              <div class="button-row exam-search-actions"><button type="submit" data-i18n="search">Search</button><button id="exam-search-clear" type="button" class="secondary" data-i18n="clearSearch">Clear</button></div>
+            </form>
             <p id="exams-status" class="hint list-status" role="status"></p><div class="pagination" data-pagination="exams"></div><div id="exams" class="exams" aria-busy="false"></div><div class="pagination pagination-bottom" data-pagination="exams"></div>
           </section>
         </section>

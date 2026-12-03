@@ -10,6 +10,8 @@ let organizations = [];
 let issuedTokens = [];
 let deliveryOverview = null;
 let activePage = 'exams';
+// The search applied to the exam history; the form fields only take effect on Search.
+let examSearch = new URLSearchParams();
 const pageDefinitions = {
   exams: ['navExams', 'examsDescription', 'workflow'],
   upload: ['navUpload', 'uploadDescription', 'workflow'],
@@ -202,6 +204,10 @@ function reset(message = '') {
   updateOrganizationInput();
   $('issued-token-status').textContent = '';
   $('exams').replaceChildren();
+  examSearch = new URLSearchParams();
+  $('exam-search').reset();
+  $('exam-search-org').replaceChildren(new Option(t('allOrganizations'), ''));
+  $('exam-search-org-field').hidden = true;
   $('deliveries').replaceChildren();
   $('delivery-summary').textContent = '';
   ['delivery-enabled', 'delivery-waiting', 'delivery-retrying'].forEach(id => { $(id).textContent = '—'; });
@@ -303,6 +309,12 @@ async function refreshOrganizations(selectedId = '', previousId = '') {
   $('upload-org').replaceChildren(new Option(t('selectOrganization'), ''),
     ...entries.map(org => new Option(org.name, org.id)));
   $('upload-org').value = entries.some(org => org.id === uploadSelected) ? uploadSelected : entries[0]?.id || '';
+  const searchSelected = previousId && $('exam-search-org').value === previousId ? selectedId : $('exam-search-org').value;
+  $('exam-search-org').replaceChildren(new Option(t('allOrganizations'), ''),
+    ...entries.map(org => new Option(org.name, org.id)));
+  $('exam-search-org').value = entries.some(org => org.id === searchSelected) ? searchSelected : '';
+  $('exam-search-org-field').hidden = !entries.length;
+  if (previousId && examSearch.get('orgId') === previousId) examSearch.set('orgId', selectedId);
   updateUploadOrganization();
   updateOrganizationInput();
 }
@@ -849,6 +861,32 @@ async function refreshDeliveries() {
   }
 }
 
+function applyExamSearch(search) {
+  examSearch = search;
+  pagination.exams.page = 0;
+  // An in-flight request for the previous search reloads with this one when it returns.
+  workspaceRevision++;
+  void refreshWorkspace();
+}
+
+$('exam-search').addEventListener('submit', event => {
+  event.preventDefault();
+  const search = new URLSearchParams();
+  const fields = { q: $('exam-search-q').value.trim(), orgId: $('exam-search-org').value, type: $('exam-search-type').value,
+    from: $('exam-search-from').value, to: $('exam-search-to').value };
+  if (fields.from && fields.to && fields.from > fields.to) {
+    $('exams-status').textContent = t('examSearchDateOrder');
+    return;
+  }
+  for (const [name, value] of Object.entries(fields)) if (value) search.set(name, value);
+  applyExamSearch(search);
+});
+
+$('exam-search-clear').addEventListener('click', () => {
+  $('exam-search').reset();
+  applyExamSearch(new URLSearchParams());
+});
+
 async function refreshWorkspace() {
   if (!token || refreshing) return;
   refreshing = true;
@@ -860,7 +898,10 @@ async function refreshWorkspace() {
   const revision = workspaceRevision;
   let reloadPage = false;
   try {
-    const recent = await api(`/api/exams/history?page=${state.page}&size=${state.size}`);
+    const query = new URLSearchParams(examSearch);
+    query.set('page', state.page);
+    query.set('size', state.size);
+    const recent = await api(`/api/exams/history?${query}`);
     if (activeToken !== token) return;
     if (revision !== workspaceRevision) {
       reloadPage = true;
@@ -876,12 +917,14 @@ async function refreshWorkspace() {
     state.displayedPage = state.page;
     state.displayedSize = state.size;
     state.loaded = true;
-    $('exams-status').textContent = t('recentHint');
+    const searching = [...examSearch.keys()].length > 0;
+    $('exams-status').textContent = t(searching ? 'examSearchActive' : 'recentHint');
     const nodes = recent.items.map(renderExam);
-    if (!nodes.length) nodes.push(element('p', 'empty', t('noExams')));
+    if (!nodes.length) nodes.push(element('p', 'empty', t(searching ? 'noMatchingExams' : 'noExams')));
     $('exams').replaceChildren(...nodes);
   } catch (error) {
-    if (activeToken === token && revision === workspaceRevision) {
+    if (activeToken === token && revision !== workspaceRevision) reloadPage = true;
+    else if (activeToken === token) {
       state.page = state.displayedPage;
       state.size = state.displayedSize;
       $('exams-status').textContent = I18n.error(error.message);
