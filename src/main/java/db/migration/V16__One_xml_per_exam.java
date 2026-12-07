@@ -1,7 +1,7 @@
 package db.migration;
 
-import com.cib.workflow.jobs.ExamMetadataParser;
-import com.cib.workflow.jobs.ExamQueueRepository;
+import com.cib.hyperqcloud.jobs.ExamMetadataParser;
+import com.cib.hyperqcloud.jobs.ExamQueueRepository;
 import java.nio.file.Path;
 import java.sql.Timestamp;
 import java.util.ArrayList;
@@ -97,7 +97,7 @@ public class V16__One_xml_per_exam extends BaseJavaMigration {
                     stem, metadata.patientName(), metadata.sex(), metadata.ageYears(), Timestamp.valueOf(metadata.examTime()),
                     java.sql.Date.valueOf(metadata.examTime().toLocalDate()), examId);
             return stem;
-        } catch (com.cib.workflow.jobs.InvalidPackageException invalid) {
+        } catch (com.cib.hyperqcloud.jobs.InvalidPackageException invalid) {
             return null; // Historical inputs can predate filename validation; preserve their existing metadata.
         }
     }

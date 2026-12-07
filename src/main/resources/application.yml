@@ -4,7 +4,7 @@ spring:
   autoconfigure:
     exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
   application:
-    name: workflow-api
+    name: hyperq-cloud
   datasource:
     url: ${DB_URL:jdbc:mysql://localhost:3306/workflow_api?connectionTimeZone=UTC}
     username: ${DB_USER:workflow}

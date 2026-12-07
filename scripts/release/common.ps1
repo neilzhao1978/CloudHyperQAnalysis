@@ -13,7 +13,7 @@ function Test-ReleaseRequirements {
         throw 'This package requires 64-bit Windows 10/11 or Windows Server 2016 or newer.'
     }
     foreach ($relative in @(
-        'runtime/bin/java.exe', 'app/workflow-api.jar',
+        'runtime/bin/java.exe', 'app/hyperq-cloud.jar',
         'HyperQDesktop/Analyzer Stress/bin/HyperQAnalysisCli.exe',
         'HyperQDesktop/Analyzer Stress/bin/HyperQReportCli.exe',
         'HyperQDesktop/Analyzer Stress/bin/AlgorithmInterface.dll',

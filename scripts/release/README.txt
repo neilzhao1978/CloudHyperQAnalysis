@@ -1,8 +1,8 @@
-HyperQ Analysis -- Windows x64 portable release
+HyperQCloud -- Windows x64 portable release
 
 QUICK START
 1. Extract the entire ZIP into a writable folder with a short path, such as
-   D:\HyperQAnalysis: some analyzer files sit about 140 characters deep and
+   D:\HyperQCloud: some analyzer files sit about 140 characters deep and
    Windows limits full paths to 260 characters. Paths containing spaces and
    Chinese characters are supported. Do not run the app inside the ZIP.
 2. Copy config/environment.example.json to config/environment.json, then fill
@@ -17,12 +17,10 @@ QUICK START
    failures observed with the Windows system TEMP folder.
 
 UPLOAD AGENT (CLINIC COMPUTERS)
-Copy the upload-agent folder to each clinic computer. Double-click its install.cmd
-to install or upgrade the Windows service. Open http://localhost:9001 and configure
-the analysis server address, organization ID, API token, and watched folders.
-See upload-agent/README.txt and upload-agent/USER-GUIDE.md for installation details.
-Recording filenames accept age-gender or gender-age order; matching XML and PDF
-files must use exactly the same filename stem, including field order.
+The Windows Upload Agent is built and distributed separately from HyperQDesktop
+(HyperQDesktop/upload-agent/). Recording filenames accept age-gender or
+gender-age order; matching XML and PDF files must use exactly the same filename
+stem, including field order.
 
 INCLUDED
 - Java 27 runtime, application JAR, web interface, and database migrations.
@@ -31,7 +29,6 @@ INCLUDED
   report CLIs from it. Analysis runs need no desktop license and use no license
   tests.
 - Launchers and package/Windows requirement checks.
-- Windows x64 Upload Agent, installation/uninstallation scripts, and user guide.
 No separate Java, Maven, Node.js, Python, .NET SDK, or Microsoft Excel installation
 is needed to run this package. Windows PowerShell 5.1 supplied with Windows is
 used by the launchers; PowerShell 7 is not required.

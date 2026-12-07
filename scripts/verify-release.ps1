@@ -1,4 +1,4 @@
-param(
+﻿param(
     [Parameter(Mandatory = $true)][string]$ReleaseZip,
     [string]$H2Jar
 )
@@ -33,7 +33,7 @@ foreach ($entry in $manifest.files) {
     if ($entry.file -match '(^|/)(data|logs|licenses|reports|pending-pdfs)/|(_bsp|_vis\.xml|\.ful|\.pdf|\.pdb)$' -or
         $entry.file -eq 'config/environment.json') { throw 'Unexpected private/runtime data in release.' }
 }
-$jarPath = Join-Path $releaseDirectory 'app/workflow-api.jar'
+$jarPath = Join-Path $releaseDirectory 'app/hyperq-cloud.jar'
 $jar = [IO.Compression.ZipFile]::OpenRead($jarPath)
 try {
     if ($jar.GetEntry('BOOT-INF/classes/application.properties') -or
@@ -64,19 +64,6 @@ try {
     }
 } finally { $jar.Dispose() }
 Write-Host 'PASS: ZIP hash, clean configuration, and no local credentials or patient/report data.'
-
-foreach ($required in @('upload-agent.exe', 'install.cmd', 'install.ps1', 'uninstall.cmd',
-    'uninstall.ps1', 'common.ps1', 'README.txt', 'USER-GUIDE.md')) {
-    if (-not (Test-Path -LiteralPath (Join-Path $releaseDirectory "upload-agent/$required") -PathType Leaf)) {
-        throw "Upload Agent package file missing: $required"
-    }
-}
-$agentExecutable = Join-Path $releaseDirectory 'upload-agent/upload-agent.exe'
-$agentVersion = & $agentExecutable 'version'
-if ($LASTEXITCODE -ne 0 -or $agentVersion -notmatch '^\d+\.\d+\.\d+') {
-    throw 'Packaged Upload Agent did not report its version.'
-}
-Write-Host "PASS: Upload Agent $agentVersion runs from the extracted package; installer, uninstaller, and guides are included."
 
 $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
 $listener.Start()

@@ -1,6 +1,6 @@
 # HyperQ API reference
 
-This reference covers the current HyperQ Analysis server and the separate Windows Upload Agent. The server exposes 27 endpoints; the agent exposes 5 local management endpoints.
+This reference covers the current HyperQCloud server and the separate Windows Upload Agent. The server exposes 27 endpoints; the agent exposes 5 local management endpoints.
 
 ## Server authentication and access
 

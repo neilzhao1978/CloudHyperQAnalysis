@@ -7,7 +7,7 @@ try {
     # unless long paths are enabled; the desktop suite nests files about 100 characters deep.
     $longest = ($manifest.files | ForEach-Object { $_.file.Length } | Measure-Object -Maximum).Maximum
     if ($rootPrefix.Length + $longest -ge 260) {
-        throw "The package folder path is too long ($($rootPrefix.Length) characters). Extract the ZIP to a shorter folder, such as D:\HyperQAnalysis, so file paths stay under 260 characters."
+        throw "The package folder path is too long ($($rootPrefix.Length) characters). Extract the ZIP to a shorter folder, such as D:\HyperQCloud, so file paths stay under 260 characters."
     }
     foreach ($entry in $manifest.files) {
         $file = [IO.Path]::GetFullPath((Join-Path $releaseDirectory $entry.file))

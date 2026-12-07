@@ -1,4 +1,4 @@
--- HyperQ Workflow: MySQL schema snapshot through Flyway V19
+-- HyperQCloud: MySQL schema snapshot through Flyway V19
 -- Base exported at: 2026-10-12T06:48:49.075163600Z
 -- Base source MySQL: 8.0.37; live Flyway: V16
 -- Updated on 2026-10-12 with exam_delivery from V17__exam_delivery.sql.

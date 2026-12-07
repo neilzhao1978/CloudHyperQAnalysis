@@ -4,7 +4,7 @@
 
 ## 1. 通知的含义
 
-CloudHyperQAnalysis 在检查完成后，通过 HTTP POST 推送检查信息、分析信息和 COS 文件下载地址。请求不包含文件二进制、Base64 或 multipart 内容。接收端自行下载文件。
+HyperQCloud 在检查完成后，通过 HTTP POST 推送检查信息、分析信息和 COS 文件下载地址。请求不包含文件二进制、Base64 或 multipart 内容。接收端自行下载文件。
 
 每份不同的 XML 对应独立的检查（exam），不按患者、日期合并 Rest 和 Stress。相同用户、相同机构重复上传相同 XML/波形时复用已有检查和分析任务。
 
@@ -179,7 +179,7 @@ Content-Type: application/json; charset=utf-8
 Stub 使用 Python 3.8+ 标准库，无第三方依赖。在仓库根目录的独立终端运行：
 
 ```powershell
-cd E:\git\CloudHyperQAnalysis
+cd E:\git\HyperQCloud
 python scripts/delivery_stub.py --port 8090 --token demo-receiver-token
 ```
 
