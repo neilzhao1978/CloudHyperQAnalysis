@@ -28,7 +28,11 @@ public record ExamDeliveryPayload(int schemaVersion, String deliveryId, int atte
     static String role(String kind, String fileName) {
         String name = fileName.toLowerCase(Locale.ROOT);
         if (kind.equals("INPUT")) {
-            return name.endsWith(".xml") ? "RECORDING_XML" : name.endsWith(".pdf") ? "SOURCE_PDF" : "OTHER";
+            if (name.endsWith(".xml")) return "RECORDING_XML";
+            if (name.endsWith("-szy.pdf")) return "SZY_PDF";
+            if (name.endsWith(".pdf")) return "SOURCE_PDF";
+            if (name.endsWith(".xls")) return "CCT_EXCEL";
+            return "OTHER";
         }
         if (name.endsWith("_bsp")) return "ANALYSIS_RESULT";
         if (name.endsWith("_vis.xml")) return "REST_VISUALIZATION";

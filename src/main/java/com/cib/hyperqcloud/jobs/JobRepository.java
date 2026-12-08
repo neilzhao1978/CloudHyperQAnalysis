@@ -55,6 +55,43 @@ public class JobRepository {
         return examId;
     }
 
+    @Transactional
+    public String insertCct(String id, String username, String originalName, String orgId, ExamMetadata metadata,
+                            StoredArtifact inputArtifact, String fingerprint) {
+        return insertDirectExam(id, username, originalName, orgId, AnalysisType.CCT, "CCT", metadata, inputArtifact, fingerprint);
+    }
+
+    @Transactional
+    public String insertSzy(String id, String username, String originalName, String orgId, ExamMetadata metadata,
+                            StoredArtifact inputArtifact, String fingerprint) {
+        return insertDirectExam(id, username, originalName, orgId, AnalysisType.SZY, "SZY", metadata, inputArtifact, fingerprint);
+    }
+
+    private String insertDirectExam(String id, String username, String originalName, String orgId,
+                                    AnalysisType analysisType, String examType, ExamMetadata metadata,
+                                    StoredArtifact inputArtifact, String fingerprint) {
+        if (orgId == null || orgId.isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Select an organization for the exam.");
+        }
+        if (db.queryForList("SELECT id FROM organization WHERE id = ? FOR UPDATE", String.class, orgId).isEmpty()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Select a valid organization.");
+        }
+        Timestamp now = Timestamp.from(Instant.now());
+        String examId = UUID.randomUUID().toString();
+        db.update("INSERT INTO exam(id,username,org_id,patient_id,patient_name,birth_date,sex,exam_time,age_years,created_at,exam_date,type,recording_stem,completed_at) "
+                        + "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)", examId, username, orgId, metadata.patientId(), metadata.patientName(),
+                sqlDate(metadata.birthDate()), metadata.sex(), sqlTime(metadata.examTime()), metadata.ageYears(),
+                now, sqlDate(metadata.examTime().toLocalDate()), examType, metadata.recordingStem(), now);
+        db.update("INSERT INTO analysis_job(id,username,original_name,requested_type,analysis_type,status,created_at,finished_at,exam_id,recording_time,input_fingerprint) "
+                        + "VALUES (?,?,?,?,?,?,?,?,?,?,?)", id, username, originalName, analysisType.name(), analysisType.name(),
+                "SUCCEEDED", now, now, examId, sqlTime(metadata.examTime()), fingerprint);
+        db.update("INSERT INTO exam_artifact(id,job_id,exam_id,kind,file_name,object_key,object_url,size_bytes) "
+                        + "VALUES (?,?,?,?,?,?,?,?)", UUID.randomUUID().toString(), id, examId, "INPUT",
+                inputArtifact.fileName(), inputArtifact.objectKey(), inputArtifact.objectUrl(), inputArtifact.sizeBytes());
+        queue.enqueueForDeliveryIfReady(examId);
+        return examId;
+    }
+
     // PDFs may match an existing XML exam; an XML may only fill a PDF-only placeholder.
     String matchExam(String username, String requestedExamId, String orgId, boolean admin, ExamMetadata metadata) {
         return matchExam(username, requestedExamId, orgId, admin, metadata, true);
@@ -112,7 +149,10 @@ public class JobRepository {
 
     private void refreshExamType(String examId) {
         var types = db.queryForList("SELECT analysis_type FROM analysis_job WHERE exam_id = ?", String.class, examId);
-        String type = types.contains("STRESS") ? "Stress" : types.contains("REST") ? "Rest" : null;
+        String type = types.contains("STRESS") ? "Stress"
+                : types.contains("REST") ? "Rest"
+                : types.contains("CCT") ? "CCT"
+                : types.contains("SZY") ? "SZY" : null;
         db.update("UPDATE exam SET type = ? WHERE id = ?", type, examId);
     }
 

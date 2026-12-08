@@ -58,6 +58,12 @@ public class JobService {
 
     public synchronized JobView submit(Identity user, AnalysisType type, String examId, String requestedOrgId,
                                        MultipartFile file) throws IOException {
+        if (type == AnalysisType.CCT) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Use /api/cct to upload CCT files.");
+        }
+        if (type == AnalysisType.SZY) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Use /api/szy to upload SZY files.");
+        }
         String orgId = access.organization(user, examId, requestedOrgId);
         if (file.isEmpty()) throw new ApiException(HttpStatus.BAD_REQUEST, "Select a nonempty ZIP package.");
         if (file.getSize() > 200L * 1024 * 1024) throw new ApiException(HttpStatus.CONTENT_TOO_LARGE, "ZIP exceeds 200 MB.");
@@ -119,6 +125,12 @@ public class JobService {
     }
     public synchronized JobView retry(String id, Identity user) {
         var job = owned(id, user);
+        if ("CCT".equals(job.analysisType())) {
+            throw new ApiException(HttpStatus.CONFLICT, "CCT exams do not run ECG analysis.");
+        }
+        if ("SZY".equals(job.analysisType())) {
+            throw new ApiException(HttpStatus.CONFLICT, "SZY exams do not run ECG analysis.");
+        }
         if (List.of("QUEUED", "RUNNING", "RETRY").contains(job.status())) return get(id, user);
         if (!job.status().equals("FAILED")) throw new ApiException(HttpStatus.CONFLICT, "Only failed recordings can be retried.");
         // The worker downloads a ZIP archived in COS when the local copy was cleaned up.
@@ -134,6 +146,12 @@ public class JobService {
     }
     public synchronized JobView reanalyze(String id, Identity user, MultipartFile file) throws IOException {
         var job = owned(id, user);
+        if ("CCT".equals(job.analysisType())) {
+            throw new ApiException(HttpStatus.CONFLICT, "CCT exams do not run ECG analysis.");
+        }
+        if ("SZY".equals(job.analysisType())) {
+            throw new ApiException(HttpStatus.CONFLICT, "SZY exams do not run ECG analysis.");
+        }
         if (List.of("QUEUED", "RUNNING", "RETRY").contains(job.status())) return get(id, user);
         if (!List.of("SUCCEEDED", "FAILED").contains(job.status())) {
             throw new ApiException(HttpStatus.CONFLICT, "Only completed or failed recordings can be reanalyzed.");
@@ -243,7 +261,9 @@ public class JobService {
             storedType = switch (type.strip().toUpperCase(java.util.Locale.ROOT)) {
                 case "STRESS" -> "Stress";
                 case "REST" -> "Rest";
-                default -> throw new ApiException(HttpStatus.BAD_REQUEST, "Exam type must be STRESS or REST.");
+                case "CCT" -> "CCT";
+                case "SZY" -> "SZY";
+                default -> throw new ApiException(HttpStatus.BAD_REQUEST, "Exam type must be STRESS, REST, CCT, or SZY.");
             };
         }
         return new JobRepository.ExamFilter(keyword, orgId, from, to, storedType);
@@ -254,8 +274,11 @@ public class JobService {
                 user.username(), user.orgId(), user.admin());
         var artifacts = jobs.artifactsForJobs(recordings.stream().map(JobRepository.Job::id).toList());
         var packageKeys = jobs.packageKeys(recordings.stream().map(JobRepository.Job::id).toList());
-        var accessiblePdfs = pdfs.accessibleIds(artifacts.values().stream().flatMap(List::stream)
-                .filter(a -> a.kind().equals("INPUT") && !isXml(a)).map(JobRepository.Artifact::id).toList(), user);
+        var jobById = recordings.stream().collect(Collectors.toMap(JobRepository.Job::id, java.util.function.Function.identity()));
+        var accessiblePdfs = pdfs.accessibleIds(artifacts.entrySet().stream()
+                .flatMap(entry -> entry.getValue().stream()
+                        .filter(a -> a.kind().equals("INPUT") && !isJobInput(jobById.get(entry.getKey()), a)))
+                .map(JobRepository.Artifact::id).toList(), user);
         var grouped = recordings.stream().collect(Collectors.groupingBy(JobRepository.Job::examId,
                 Collectors.mapping(job -> view(job, artifacts.getOrDefault(job.id(), List.of()), accessiblePdfs::contains,
                         packageKeys.get(job.id())), Collectors.toList())));
@@ -272,20 +295,20 @@ public class JobService {
     private JobView view(JobRepository.Job job, List<JobRepository.Artifact> artifacts, Predicate<String> pdfAccess,
                          String packageKey) {
         return new JobView(job, artifacts.stream().filter(a -> a.kind().equals("INPUT")
-                        && (isXml(a) || pdfAccess.test(a.id()))).toList(),
+                        && (isJobInput(job, a) || pdfAccess.test(a.id()))).toList(),
                 artifacts.stream().filter(a -> a.kind().equals("OUTPUT")).toList(), packages.available(job.id(), packageKey));
     }
     public java.net.URI download(String id, String artifactId, String kind, Identity user) {
-        owned(id, user);
+        var job = owned(id, user);
         var artifact = jobs.artifacts(id).stream()
                 .filter(a -> a.id().equals(artifactId) && a.kind().equals(kind)
-                        && (!kind.equals("INPUT") || isXml(a) || pdfs.canAccess(a.id(), user))).findFirst()
+                        && (!kind.equals("INPUT") || isJobInput(job, a) || pdfs.canAccess(a.id(), user))).findFirst()
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Artifact not found."));
         return storage.downloadUrl(artifact.objectKey());
     }
     public java.net.URI downloadInput(String id, Identity user) {
-        owned(id, user);
-        var artifact = jobs.artifacts(id).stream().filter(a -> a.kind().equals("INPUT") && isXml(a)).findFirst()
+        var job = owned(id, user);
+        var artifact = jobs.artifacts(id).stream().filter(a -> a.kind().equals("INPUT") && isJobInput(job, a)).findFirst()
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Input not found."));
         return storage.downloadUrl(artifact.objectKey());
     }
@@ -293,8 +316,11 @@ public class JobService {
         return jobs.find(id, user.username(), user.orgId(), user.admin())
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Job not found."));
     }
-    private boolean isXml(JobRepository.Artifact artifact) {
-        return artifact.fileName().toLowerCase(java.util.Locale.ROOT).endsWith(".xml");
+    private boolean isJobInput(JobRepository.Job job, JobRepository.Artifact artifact) {
+        String lower = artifact.fileName().toLowerCase(java.util.Locale.ROOT);
+        if (lower.endsWith(".xml")) return true;
+        if (job != null && "CCT".equals(job.analysisType()) && lower.endsWith(".xls")) return true;
+        return job != null && "SZY".equals(job.analysisType()) && lower.endsWith(".pdf");
     }
     public static void deleteDirectory(Path directory) throws IOException {
         if (!Files.exists(directory)) return;

@@ -619,7 +619,7 @@ function renderRecording(view, examView, headerActions) {
   if (job.status === 'RETRY' && job.retryAt) details.append(element('p', 'hint',
     t('nextRetry', { time: new Date(job.retryAt).toLocaleString(I18n.locale) })));
   const actions = element('div', 'job-actions', '');
-  if (job.status === 'FAILED' || job.status === 'SUCCEEDED') {
+  if ((job.status === 'FAILED' || job.status === 'SUCCEEDED') && job.analysisType !== 'CCT' && job.analysisType !== 'SZY') {
     const reanalysis = job.status === 'SUCCEEDED';
     const label = reanalysis ? 'reanalyzeExam' : 'retryAnalysis';
     const retry = element('button', 'secondary', t(retryingJobs.has(job.id) ? 'queuingAnalysis' : label));
@@ -678,7 +678,9 @@ function renderRecording(view, examView, headerActions) {
   }
   for (const input of view.inputs) {
     const isXml = /\.xml$/i.test(input.fileName);
-    const button = element('button', 'secondary', t(isXml ? 'downloadXml' : 'downloadSourcePdf'));
+    const isDirect = job.analysisType === 'CCT' || job.analysisType === 'SZY';
+    const label = isXml ? t('downloadXml') : isDirect ? t('downloadFile', { filename: input.fileName }) : t('downloadSourcePdf');
+    const button = element('button', 'secondary', label);
     button.type = 'button';
     button.addEventListener('click', () => downloadArtifact(`/api/jobs/${job.id}/inputs/${input.id}/download`));
     actions.append(button);

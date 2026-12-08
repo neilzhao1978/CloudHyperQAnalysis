@@ -2650,6 +2650,202 @@ class WorkflowIntegrationTest {
     private String submitXml(String token, String xml, String examId) throws Exception {
         return submitXml(token, xml, examId, RECORDING_XML);
     }
+
+    @Test void cctUploadStoresInCosCreatesExamAndDeliversWithoutEcgAnalysis() throws Exception {
+        String apiToken = issue("cct-uploader", ORG_ID);
+        String adminToken = login();
+        byte[] xlsBytes = new byte[] {
+                (byte) 0xD0, (byte) 0xCF, 0x11, (byte) 0xE0, (byte) 0xA1, (byte) 0xB1, 0x1A, (byte) 0xE1,
+                0x00, 0x01, 0x02, 0x03
+        };
+        String fileName = "杨柳芳-20261208-110105-33岁-女-CCT.xls";
+
+        String response = http.perform(multipart("/api/cct")
+                        .file(new MockMultipartFile("file", fileName, "application/vnd.ms-excel", xlsBytes))
+                        .param("orgId", ORG_ID)
+                        .header("Authorization", "Bearer " + apiToken))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.job.analysisType").value("CCT"))
+                .andExpect(jsonPath("$.job.status").value("SUCCEEDED"))
+                .andExpect(jsonPath("$.inputs[0].fileName").value(fileName))
+                .andReturn().getResponse().getContentAsString();
+        String jobId = JsonPath.read(response, "$.job.id");
+        String examId = JsonPath.read(response, "$.job.examId");
+        String artifactId = JsonPath.read(response, "$.inputs[0].id");
+
+        assertThat(queueType(examId)).isEqualTo("CCT");
+        assertThat(storage.files).hasSize(1);
+        assertThat(jobs.claimNext()).isEmpty(); // Never claimed by ECG analyzer worker.
+
+        // Duplicate upload by same user/org reuses the existing exam and COS object.
+        http.perform(multipart("/api/cct")
+                        .file(new MockMultipartFile("file", fileName, "application/vnd.ms-excel", xlsBytes))
+                        .param("orgId", ORG_ID)
+                        .header("Authorization", "Bearer " + apiToken))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.job.id").value(jobId))
+                .andExpect(jsonPath("$.job.examId").value(examId));
+        assertThat(storage.files).hasSize(1);
+
+        // CCT exam appears in history filtered by CCT and its .xls artifact is downloadable.
+        http.perform(get("/api/exams/history").param("type", "CCT").header("Authorization", "Bearer " + apiToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].exam.id").value(examId))
+                .andExpect(jsonPath("$.items[0].exam.type").value("CCT"))
+                .andExpect(jsonPath("$.items[0].exam.patientName").value("杨柳芳"));
+        http.perform(get("/api/jobs/{id}/inputs/{artifactId}/download", jobId, artifactId)
+                        .header("Authorization", "Bearer " + apiToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.url").isNotEmpty());
+
+        // Reanalysis is refused for CCT exams.
+        http.perform(post("/api/jobs/{id}/reanalyze", jobId).header("Authorization", "Bearer " + apiToken))
+                .andExpect(status().isConflict());
+
+        // Delivery worker posts the CCT exam payload to the configured receiver endpoint.
+        assertThat(delivery.deliverDue()).isEqualTo(1);
+        assertThat(receiver.requests).hasSize(1);
+        String deliveredBody = receiver.requests.getFirst().body();
+        assertThat((String) JsonPath.read(deliveredBody, "$.exam.id")).isEqualTo(examId);
+        assertThat((String) JsonPath.read(deliveredBody, "$.exam.type")).isEqualTo("CCT");
+        assertThat((String) JsonPath.read(deliveredBody, "$.exam.patientName")).isEqualTo("杨柳芳");
+        assertThat((String) JsonPath.read(deliveredBody, "$.exam.sex")).isEqualTo("F");
+        assertThat((Integer) JsonPath.read(deliveredBody, "$.exam.ageYears")).isEqualTo(33);
+        assertThat((String) JsonPath.read(deliveredBody, "$.recording.analysisType")).isEqualTo("CCT");
+        assertThat((String) JsonPath.read(deliveredBody, "$.artifacts[0].role")).isEqualTo("CCT_EXCEL");
+        assertThat((String) JsonPath.read(deliveredBody, "$.artifacts[0].fileName")).isEqualTo(fileName);
+        assertThat((String) JsonPath.read(deliveredBody, "$.artifacts[0].downloadUrl")).startsWith("https://test.cos.example/");
+        assertThat(queueType(examId)).isNull();
+
+        // Admin redelivery works for delivered CCT exams too.
+        String deliveryId = db.queryForObject("SELECT id FROM exam_delivery WHERE exam_id = ?", String.class, examId);
+        http.perform(post("/api/deliveries/{id}/redeliver", deliveryId).header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isAccepted());
+        assertThat(delivery.deliverDue()).isEqualTo(1);
+        assertThat(receiver.requests).hasSize(2);
+    }
+
+    @Test void cctUploadRejectsInvalidFilesAndUnauthorizedOrganizations() throws Exception {
+        String apiToken = issue("cct-uploader", ORG_ID);
+        byte[] validHeader = new byte[] {
+                (byte) 0xD0, (byte) 0xCF, 0x11, (byte) 0xE0, (byte) 0xA1, (byte) 0xB1, 0x1A, (byte) 0xE1
+        };
+
+        http.perform(multipart("/api/cct")
+                        .file(new MockMultipartFile("file", "杨柳芳-20261208-110105-33岁-女-CCT.xls", "application/vnd.ms-excel", "not-xls".getBytes(StandardCharsets.UTF_8)))
+                        .param("orgId", ORG_ID)
+                        .header("Authorization", "Bearer " + apiToken))
+                .andExpect(status().isBadRequest());
+
+        http.perform(multipart("/api/cct")
+                        .file(new MockMultipartFile("file", "1.xls", "application/vnd.ms-excel", validHeader))
+                        .param("orgId", ORG_ID)
+                        .header("Authorization", "Bearer " + apiToken))
+                .andExpect(status().isBadRequest());
+
+        http.perform(multipart("/api/cct")
+                        .file(new MockMultipartFile("file", "杨柳芳-20261208-110105-33岁-女-CCT.xls", "application/vnd.ms-excel", validHeader))
+                        .param("orgId", OTHER_ORG_ID)
+                        .header("Authorization", "Bearer " + apiToken))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test void szyUploadStoresInCosCreatesExamAndDeliversWithoutEcgAnalysis() throws Exception {
+        String apiToken = issue("szy-uploader", ORG_ID);
+        String adminToken = login();
+        byte[] pdfBytes = "%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF\n".getBytes(StandardCharsets.US_ASCII);
+        String fileName = "唐务秀-20261207-202112-70岁-女-SZY.pdf";
+
+        String response = http.perform(multipart("/api/szy")
+                        .file(new MockMultipartFile("file", fileName, "application/pdf", pdfBytes))
+                        .param("orgId", ORG_ID)
+                        .header("Authorization", "Bearer " + apiToken))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.job.analysisType").value("SZY"))
+                .andExpect(jsonPath("$.job.status").value("SUCCEEDED"))
+                .andExpect(jsonPath("$.inputs[0].fileName").value(fileName))
+                .andReturn().getResponse().getContentAsString();
+        String jobId = JsonPath.read(response, "$.job.id");
+        String examId = JsonPath.read(response, "$.job.examId");
+        String artifactId = JsonPath.read(response, "$.inputs[0].id");
+
+        assertThat(queueType(examId)).isEqualTo("SZY");
+        assertThat(storage.files).hasSize(1);
+        assertThat(jobs.claimNext()).isEmpty(); // Never claimed by ECG analyzer worker.
+
+        // Duplicate upload by same user/org reuses the existing exam and COS object.
+        http.perform(multipart("/api/szy")
+                        .file(new MockMultipartFile("file", fileName, "application/pdf", pdfBytes))
+                        .param("orgId", ORG_ID)
+                        .header("Authorization", "Bearer " + apiToken))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.job.id").value(jobId))
+                .andExpect(jsonPath("$.job.examId").value(examId));
+        assertThat(storage.files).hasSize(1);
+
+        // SZY exam appears in history filtered by SZY and its .pdf artifact is downloadable.
+        http.perform(get("/api/exams/history").param("type", "SZY").header("Authorization", "Bearer " + apiToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].exam.id").value(examId))
+                .andExpect(jsonPath("$.items[0].exam.type").value("SZY"))
+                .andExpect(jsonPath("$.items[0].exam.patientName").value("唐务秀"))
+                .andExpect(jsonPath("$.items[0].recordings[0].inputs[0].fileName").value(fileName));
+        http.perform(get("/api/jobs/{id}/inputs/{artifactId}/download", jobId, artifactId)
+                        .header("Authorization", "Bearer " + apiToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.url").isNotEmpty());
+
+        // Reanalysis is refused for SZY exams.
+        http.perform(post("/api/jobs/{id}/reanalyze", jobId).header("Authorization", "Bearer " + apiToken))
+                .andExpect(status().isConflict());
+
+        // Delivery worker posts the SZY exam payload to the configured receiver endpoint.
+        assertThat(delivery.deliverDue()).isEqualTo(1);
+        assertThat(receiver.requests).hasSize(1);
+        String deliveredBody = receiver.requests.getFirst().body();
+        assertThat((String) JsonPath.read(deliveredBody, "$.exam.id")).isEqualTo(examId);
+        assertThat((String) JsonPath.read(deliveredBody, "$.exam.type")).isEqualTo("SZY");
+        assertThat((String) JsonPath.read(deliveredBody, "$.exam.patientName")).isEqualTo("唐务秀");
+        assertThat((String) JsonPath.read(deliveredBody, "$.exam.sex")).isEqualTo("F");
+        assertThat((Integer) JsonPath.read(deliveredBody, "$.exam.ageYears")).isEqualTo(70);
+        assertThat((String) JsonPath.read(deliveredBody, "$.recording.analysisType")).isEqualTo("SZY");
+        assertThat((String) JsonPath.read(deliveredBody, "$.artifacts[0].role")).isEqualTo("SZY_PDF");
+        assertThat((String) JsonPath.read(deliveredBody, "$.artifacts[0].fileName")).isEqualTo(fileName);
+        assertThat((String) JsonPath.read(deliveredBody, "$.artifacts[0].downloadUrl")).startsWith("https://test.cos.example/");
+        assertThat(queueType(examId)).isNull();
+
+        // Admin redelivery works for delivered SZY exams too.
+        String deliveryId = db.queryForObject("SELECT id FROM exam_delivery WHERE exam_id = ?", String.class, examId);
+        http.perform(post("/api/deliveries/{id}/redeliver", deliveryId).header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isAccepted());
+        assertThat(delivery.deliverDue()).isEqualTo(1);
+        assertThat(receiver.requests).hasSize(2);
+    }
+
+    @Test void szyUploadRejectsInvalidFilesAndUnauthorizedOrganizations() throws Exception {
+        String apiToken = issue("szy-uploader", ORG_ID);
+        byte[] validPdf = "%PDF-1.4\n%%EOF\n".getBytes(StandardCharsets.US_ASCII);
+
+        http.perform(multipart("/api/szy")
+                        .file(new MockMultipartFile("file", "唐务秀-20261207-202112-70岁-女-SZY.pdf", "application/pdf", "not-pdf".getBytes(StandardCharsets.UTF_8)))
+                        .param("orgId", ORG_ID)
+                        .header("Authorization", "Bearer " + apiToken))
+                .andExpect(status().isBadRequest());
+
+        http.perform(multipart("/api/szy")
+                        .file(new MockMultipartFile("file", "2.pdf", "application/pdf", validPdf))
+                        .param("orgId", ORG_ID)
+                        .header("Authorization", "Bearer " + apiToken))
+                .andExpect(status().isBadRequest());
+
+        http.perform(multipart("/api/szy")
+                        .file(new MockMultipartFile("file", "唐务秀-20261207-202112-70岁-女-SZY.pdf", "application/pdf", validPdf))
+                        .param("orgId", OTHER_ORG_ID)
+                        .header("Authorization", "Bearer " + apiToken))
+                .andExpect(status().isForbidden());
+    }
     private String submitXml(String token, String xml, String examId, String xmlName) throws Exception {
         byte[] zip;
         try (var bytes = new ByteArrayOutputStream(); var archive = new ZipOutputStream(bytes)) {

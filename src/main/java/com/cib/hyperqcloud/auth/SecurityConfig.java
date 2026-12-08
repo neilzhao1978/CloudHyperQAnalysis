@@ -32,7 +32,9 @@ public class SecurityConfig {
                         .requestMatchers("/api/tokens", "/api/tokens/**", "/api/organizations", "/api/organizations/**",
                                 "/api/deliveries", "/api/deliveries/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/auth/logout").hasRole("ADMIN")
-                        .requestMatchers("/api/jobs", "/api/jobs/**", "/api/exams", "/api/exams/**", "/api/pdfs", "/api/pdfs/**").hasRole("API")
+                        .requestMatchers("/api/jobs", "/api/jobs/**", "/api/exams", "/api/exams/**",
+                                "/api/pdfs", "/api/pdfs/**", "/api/cct", "/api/cct/**",
+                                "/api/szy", "/api/szy/**").hasRole("API")
                         .anyRequest().denyAll())
                 .exceptionHandling(errors -> errors.authenticationEntryPoint((req, res, e) -> {
                     res.setStatus(401);

@@ -84,6 +84,8 @@ const I18n = (() => {
     detectAutomatically: ['Detect automatically', '自动识别'],
     stress: ['Stress', '运动负荷'],
     rest: ['Rest', '静息'],
+    cct: ['CCT', 'CCT 检测'],
+    szy: ['SZY', 'SZY 检测'],
     both: ['Stress + Rest', '运动负荷 + 静息'],
     automatic: ['Automatic', '自动识别'],
     recording: ['Recording', '心电'],
@@ -251,6 +253,10 @@ const I18n = (() => {
     'Search text must be at most 100 characters.': '搜索内容不能超过 100 个字符。',
     'The start date must not be after the end date.': '开始日期不能晚于结束日期。',
     'Exam type must be STRESS or REST.': '检查类型必须为运动负荷或静息。',
+    'Exam type must be STRESS, REST, or CCT.': '检查类型必须为运动负荷、静息或 CCT 检测。',
+    'Exam type must be STRESS, REST, CCT, or SZY.': '检查类型必须为运动负荷、静息、CCT 检测或 SZY 检测。',
+    'CCT exams do not run ECG analysis.': 'CCT 检查不执行心电分析。',
+    'SZY exams do not run ECG analysis.': 'SZY 检查不执行心电分析。',
     'Delivery page must be zero or greater.': '推送页码必须大于或等于零。',
     'Page size must be between 1 and 100.': '每页条数必须介于 1 和 100 之间。',
     'The exam belongs to another organization.': '该检查属于其他机构。',
@@ -352,7 +358,7 @@ const I18n = (() => {
     return message;
   }
   function type(value) {
-    return t({ REST: 'rest', Rest: 'rest', STRESS: 'stress', Stress: 'stress', both: 'both', AUTO: 'automatic' }[value] || 'recording');
+    return t({ REST: 'rest', Rest: 'rest', STRESS: 'stress', Stress: 'stress', CCT: 'cct', SZY: 'szy', both: 'both', AUTO: 'automatic' }[value] || 'recording');
   }
   function apply() {
     document.documentElement.lang = locale;
