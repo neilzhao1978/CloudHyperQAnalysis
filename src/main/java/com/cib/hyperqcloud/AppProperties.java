@@ -12,7 +12,8 @@ public record AppProperties(Bootstrap bootstrap, Duration tokenLifetime, Path wo
     public record Cos(String region, String bucket, String secretId, String secretKey,
                       String prefix, Duration downloadLifetime) { }
     public record Delivery(String endpoint, String token, Duration pollInterval, Duration requestTimeout,
-                           Duration retryDelay, Duration maxRetryDelay, Duration downloadLifetime) {
+                           Duration retryDelay, Duration maxRetryDelay, Duration downloadLifetime,
+                           boolean logPayload) {
         public boolean enabled() { return endpoint != null && !endpoint.isBlank(); }
     }
 }

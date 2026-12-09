@@ -13,6 +13,10 @@ QUICK START
 4. Double-click start.cmd. Leave its console open and visit
    http://localhost:8080/ (or the PORT you configured). Press Ctrl+C to stop.
    Console logs are also saved to logs/service.log.
+   To also log the full delivery JSON sent to and received from
+   DELIVERY_ENDPOINT, run `start.cmd --log-delivery-json` (or
+   `start.cmd -LogDeliveryJson`). Keep logs/service.log private when enabled:
+   delivery payloads contain patient details and signed download URLs.
    Java's temporary socket files use data\java-sockets to avoid startup
    failures observed with the Windows system TEMP folder.
 
@@ -59,6 +63,9 @@ exam as JSON to another system; DELIVERY_TOKEN, if set, is sent as a Bearer
 token. The endpoint must reply {"status":"OK","examId":"<exam id>"} before the
 exam leaves the queue; other replies are retried automatically. Use HTTPS outside
 a trusted network. Leave DELIVERY_ENDPOINT empty to keep delivery off.
+Pass `--log-delivery-json` to start.cmd (or set DELIVERY_LOG_PAYLOAD to "true")
+to record the sent request JSON and received response body in the console and
+logs/service.log for troubleshooting (the bearer token is never logged).
 
 DATA AND UPGRADES
 WORK_DIRECTORY defaults to ./data and holds recordings being processed and

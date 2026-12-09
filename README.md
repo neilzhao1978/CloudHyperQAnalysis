@@ -86,7 +86,7 @@ Use `./scripts/build-release.ps1 -SkipTests` to build the deployment ZIP without
 
 Analyzer settings come from the desktop package: `HyperQDesktop/Analyzer Stress/Config/bsp.properties` and `HyperQDesktop/Analyzer Rest/Config/bsp.properties`. The release only rewrites their `FILES_DIRECTORY` and `PDF_DIRECTORY` to relative defaults.
 
-On the destination, extract the ZIP, copy `config/environment.example.json` to `config/environment.json` and supply your deployment settings, run `check.cmd`, and launch `start.cmd`. The launch scripts use Windows PowerShell 5.1 and the included Java runtime, so Java, Maven, PowerShell 7, Node.js, Python, the .NET SDK, and Excel do not need separate installation. Environment variables override values in the optional JSON file; keep that configured file private. See the package's `README.txt` for configuration, stopping, data retention, and upgrades.
+On the destination, extract the ZIP, copy `config/environment.example.json` to `config/environment.json` and supply your deployment settings, run `check.cmd`, and launch `start.cmd` (or `start.cmd --log-delivery-json` to record sent/received delivery JSON payloads in the console and `logs/service.log`). The launch scripts use Windows PowerShell 5.1 and the included Java runtime, so Java, Maven, PowerShell 7, Node.js, Python, the .NET SDK, and Excel do not need separate installation. Environment variables override values in the optional JSON file; keep that configured file private. See the package's `README.txt` for configuration, stopping, data retention, and upgrades.
 
 The portable launcher uses `data\java-sockets` for Java's temporary sockets to avoid selector/HTTP-client startup failures observed with the Windows system TEMP folder. Release tests and the extracted-package verification also use dedicated socket directories; the extracted package is checked from a path containing spaces and Chinese characters.
 
@@ -259,6 +259,7 @@ When `DELIVERY_ENDPOINT` is set, a dedicated `exam-delivery` thread reads `exam_
 | `app.delivery.request-timeout` | | `30s` | Time allowed for the endpoint's reply; connecting is limited to 10 seconds. |
 | `app.delivery.retry-delay`, `app.delivery.max-retry-delay` | | `30s`, `30m` | Backoff after a failed attempt: 30 s, 1 min, 2 min, and so on, capped at 30 min. Attempts continue while the entry stays queued. |
 | `app.delivery.download-lifetime` | | `24h` | Lifetime of the signed COS download URLs in the request body. |
+| `app.delivery.log-payload` | `DELIVERY_LOG_PAYLOAD` | `false` | When `true` (or enabled via `start.cmd --log-delivery-json` / `./scripts/start.ps1 --log-delivery-json`), logs the exact JSON sent to `DELIVERY_ENDPOINT` and the HTTP status and response body received. The bearer token is never logged, but logs contain patient details and signed download URLs, so keep them private. |
 
 **Request.** `POST <DELIVERY_ENDPOINT>` with `Content-Type: application/json; charset=utf-8`. Example with synthetic values (artifacts shortened):
 

@@ -6,8 +6,11 @@ import java.nio.charset.StandardCharsets;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
@@ -29,6 +32,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Import(WorkflowIntegrationTest.Fakes.class)
+@ExtendWith(OutputCaptureExtension.class)
 @DirtiesContext
 class ExamDeliveryThreadTest {
     private static final String ORG_ID = "00000000-0000-0000-0000-000000000003";
@@ -42,7 +46,7 @@ class ExamDeliveryThreadTest {
         registry.add("app.delivery.endpoint", () -> receiver.url() + "/exams");
     }
 
-    @Test void deliveryThreadSendsFinishedExamsWithoutBlockingOnOtherWork() throws Exception {
+    @Test void deliveryThreadSendsFinishedExamsWithoutBlockingOnOtherWork(CapturedOutput output) throws Exception {
         assertThat(Thread.getAllStackTraces().keySet()).extracting(Thread::getName).contains("exam-delivery");
         db.update("INSERT INTO organization(id,name) VALUES (?,?)", ORG_ID, "Thread Organization");
         String body = http.perform(post("/api/auth/token").contentType(MediaType.APPLICATION_JSON)
@@ -71,6 +75,7 @@ class ExamDeliveryThreadTest {
         assertThat(db.queryForObject("SELECT COUNT(*) FROM exam_queue", Integer.class)).isZero();
         assertThat(receiver.requests).hasSize(1);
         assertThat((String) JsonPath.read(receiver.requests.getFirst().body(), "$.exam.id")).isEqualTo(exam);
+        assertThat(output.getAll()).doesNotContain("sent JSON to ").doesNotContain("received HTTP ");
     }
 
     private String deliveryStatus(String examId) {

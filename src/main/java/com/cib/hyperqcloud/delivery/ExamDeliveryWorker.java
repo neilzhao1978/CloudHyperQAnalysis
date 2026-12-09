@@ -11,6 +11,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Locale;
@@ -88,7 +89,12 @@ public class ExamDeliveryWorker {
             return worker;
         });
         thread.scheduleWithFixedDelay(this::tick, 0, settings.pollInterval().toMillis(), TimeUnit.MILLISECONDS);
-        LOG.info("Exam delivery thread started for {}", endpointDescription());
+        if (settings.logPayload()) {
+            LOG.info("Exam delivery thread started for {} (delivery JSON payload logging enabled; logs contain patient details and signed download URLs)",
+                    endpointDescription());
+        } else {
+            LOG.info("Exam delivery thread started for {}", endpointDescription());
+        }
     }
 
     @PreDestroy
@@ -124,7 +130,7 @@ public class ExamDeliveryWorker {
     private boolean send(ExamDeliveryRepository.Claim claim) {
         Outcome outcome;
         try {
-            outcome = post(json.writeValueAsBytes(payload(claim)), claim.examId());
+            outcome = post(json.writeValueAsBytes(payload(claim)), claim.examId(), claim.deliveryId(), claim.attempt());
         } catch (InterruptedException e) {
             // Shutting down: the SENDING row is resent with the same delivery ID after restart.
             Thread.currentThread().interrupt();
@@ -155,12 +161,16 @@ public class ExamDeliveryWorker {
                 claim.queuedAt(), sentAt, claim.exam(), claim.recording(), artifacts);
     }
 
-    private Outcome post(byte[] body, String examId) throws InterruptedException {
+    private Outcome post(byte[] body, String examId, String deliveryId, int attempt) throws InterruptedException {
         var request = HttpRequest.newBuilder(endpoint).timeout(settings.requestTimeout())
                 .header("Content-Type", "application/json; charset=utf-8").header("Accept", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofByteArray(body));
         if (settings.token() != null && !settings.token().isBlank()) {
             request.header("Authorization", "Bearer " + settings.token().trim());
+        }
+        if (settings.logPayload()) {
+            LOG.info("Exam {} delivery {} attempt {} sent JSON to {}: {}", examId, deliveryId, attempt,
+                    endpointDescription(), new String(body, StandardCharsets.UTF_8));
         }
         HttpResponse<InputStream> response;
         byte[] reply;
@@ -173,6 +183,11 @@ public class ExamDeliveryWorker {
             return Outcome.failed(null, "The delivery endpoint could not be reached.");
         }
         int status = response.statusCode();
+        if (settings.logPayload()) {
+            String responseBody = reply.length == 0 ? "<empty>" : new String(reply, StandardCharsets.UTF_8);
+            LOG.info("Exam {} delivery {} attempt {} received HTTP {} response: {}", examId, deliveryId, attempt,
+                    status, responseBody);
+        }
         if (status < 200 || status > 299) return Outcome.failed(status, "The delivery endpoint replied with an error status.");
         JsonNode acknowledgement;
         try { acknowledgement = json.readTree(reply); }
